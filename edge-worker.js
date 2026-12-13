@@ -200,7 +200,23 @@ export default {
   async fetch(req) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const u = new URL(req.url);
-    if (u.pathname === "/" ) return new Response("DubMyan Edge TTS OK", { headers: CORS });
+    if (u.pathname === "/" ) return new Response("DubMyan Worker OK", { headers: CORS });
+    if (u.pathname.startsWith("/gemini/")) {
+      // Gemini proxy: browser -> this worker -> Google (avoids "User location is not supported")
+      const target = "https://generativelanguage.googleapis.com" + u.pathname.slice(7) + u.search;
+      try {
+        const r = await fetch(target, {
+          method: req.method,
+          headers: { "Content-Type": req.headers.get("Content-Type") || "application/json" },
+          body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
+        });
+        const h = new Headers(r.headers);
+        Object.entries(CORS).forEach(([k, v]) => h.set(k, v));
+        return new Response(r.body, { status: r.status, headers: h });
+      } catch (e) {
+        return new Response(String(e.message || e), { status: 502, headers: CORS });
+      }
+    }
     if (u.pathname === "/tts" && req.method === "POST") {
       try {
         const body = await req.json();

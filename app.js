@@ -30,6 +30,8 @@ $("saveKeys").onclick = () => {
 };
 $("edgeUrl").value = localStorage.getItem("dm_edge") || "";
 $("edgeUrl").onchange = () => localStorage.setItem("dm_edge", $("edgeUrl").value.trim());
+$("viaWorker").checked = localStorage.getItem("dm_via") === "1";
+$("viaWorker").onchange = () => localStorage.setItem("dm_via", $("viaWorker").checked ? "1" : "0");
 $("engine").value = localStorage.getItem("dm_engine") || "gemini";
 const engineUI = () => {
   const e = $("engine").value === "edge";
@@ -119,21 +121,38 @@ async function hasAudio(ff) {
 }
 
 // ---------- Gemini ----------
+const deadKeys = {}; // model -> Set of exhausted keys (this session)
+function geminiBase() {
+  const w = $("edgeUrl").value.trim().replace(/\/+$/, "");
+  return ($("viaWorker")?.checked && w) ? w + "/gemini" : "https://generativelanguage.googleapis.com";
+}
 async function gemini(model, body) {
   const ks = keys();
   if (!ks.length) throw new Error("Gemini API key အရင်ထည့်ပါ");
+  const dead = deadKeys[model] || (deadKeys[model] = new Set());
   let lastErr = "";
   for (let attempt = 0; attempt < ks.length * 3; attempt++) {
-    const key = ks[keyIdx % ks.length];
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    });
+    const live = ks.filter((k) => !dead.has(k));
+    if (!live.length) { const e = new Error("QUOTA: " + model + " ရဲ့ ဒီနေ့ free limit key အားလုံးပြည့်ပြီ"); e.quota = true; throw e; }
+    const key = live[keyIdx % live.length];
+    let r;
+    try {
+      r = await fetch(`${geminiBase()}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+    } catch (e) { lastErr = String(e.message || e); keyIdx++; await sleep(2000); continue; }
     if (r.ok) return r.json();
     const t = await r.text();
     lastErr = `${r.status}: ${t.slice(0, 200)}`;
+    if (/location is not supported/i.test(t)) throw new Error("📍 Google က ဒီနိုင်ငံကနေ မပေးသုံးဘူး – VPN ကို Singapore/Japan/US ပြောင်းပါ (သို့) Settings မှာ \"Gemini ကို Worker ကနေပို့\" ဖွင့်ပါ");
+    if (r.status === 429 && /exceeded your current quota|per day|PerDay/i.test(t)) {
+      dead.add(key); keyIdx++;
+      log(`⚠️ Key တစ်ခု ${model} limit ပြည့် – နောက် key ပြောင်းမယ်`);
+      continue;
+    }
     if (r.status === 429 || r.status >= 500 || r.status === 403) {
       keyIdx++;
-      const wait = (keyIdx % ks.length === 0) ? 20000 : 1500;
+      const wait = (keyIdx % live.length === 0) ? 20000 : 1500;
       log(`⚠️ Key limit/error (${r.status}) – နောက် key / ${wait / 1000}s စောင့်...`);
       await sleep(wait);
       continue;
@@ -277,8 +296,7 @@ function lineStyle(text) {
   if (/(\.\.\.|…)/.test(text)) st += ", with hesitation";
   return st;
 }
-async function geminiTts(text, voice) {
-  let model = $("ttsModel").value.trim() || NEW_TTS;
+async function geminiTtsOne(model, text, voice) {
   const legacy = /2\.5-.*tts|3\.1-flash-tts-preview/.test(model);
   const body = legacy
     ? { contents: [{ parts: [{ text: `Say this ${$("style").value}: ${text}` }] }] }
@@ -304,6 +322,21 @@ async function geminiTts(text, voice) {
   }
   const rate = parseInt((id.mimeType || id.mime_type || "").match(/rate=(\d+)/)?.[1] || "24000");
   return { wav: wavFromPcm(bytes, rate), dur: bytes.length / 2 / rate, ext: "wav" };
+}
+const TTS_FALLBACK = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts"];
+async function geminiTts(text, voice) {
+  const first = $("ttsModel").value.trim() || NEW_TTS;
+  const chain = [first, NEW_TTS, ...TTS_FALLBACK].filter((m, i, a) => a.indexOf(m) === i);
+  let last;
+  for (const m of chain) {
+    try { return await geminiTtsOne(m, text, voice); }
+    catch (e) {
+      last = e;
+      if (e.quota || /\b(404|NOT_FOUND)\b/.test(e.message)) { log(`↪️ ${m} မရ – နောက် model စမ်းမယ်`); continue; }
+      throw e;
+    }
+  }
+  throw new Error((last?.message || "") + " | အသံ model အားလုံး limit ပြည့်ပြီ – မနက်ဖြန်ပြန်စမ်း (သို့) key အသစ်ထည့် (သို့) Edge အသံသုံးပါ");
 }
 function wavFromPcm(pcm, rate) {
   const h = new ArrayBuffer(44), v = new DataView(h);
