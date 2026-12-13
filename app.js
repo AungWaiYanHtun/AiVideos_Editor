@@ -391,9 +391,9 @@ const ttsCache = new Map(); // ရပြီးသားအသံ သိမ်း
 async function tts(seg) {
   const e = $("engine").value;
   const k = [e, seg.spk, seg.age, seg.voice, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, $("followEmo").checked, seg.emo, seg.how, seg.tr].join("|");
-  if (ttsCache.has(k) && !ttsCache.get(k).g) return ttsCache.get(k);
+  if (ttsCache.has(k) && !ttsCache.get(k).g && ttsCache.get(k).ext !== "mp3") return ttsCache.get(k);
   const saved = await idb.get("t:" + k);
-  if (saved && saved.wav && !saved.g) { ttsCache.set(k, saved); return saved; }
+  if (saved && saved.wav && !saved.g && saved.ext !== "mp3") { ttsCache.set(k, saved); return saved; }
   let r;
   if (e === "edge") r = await edgeTts(seg);
   else {
@@ -404,7 +404,7 @@ async function tts(seg) {
       try { r = await edgeTts(seg); } catch (e2) { log("⏸️ Gemini limit ပြည့်လို့ ရပ်ထားတယ် – ရပြီးသားအသံတွေ သိမ်းထားတယ်။ Key အသစ်ထည့် (သို့) 2:30 PM နောက်မှ 🚀 ပြန်နှိပ်ရင် ကျန်တာပဲ ဆက်လုပ်မယ်"); throw er; }
     }
   }
-  if (!r.g) { ttsCache.set(k, r); idb.set("t:" + k, r); }
+  if (!r.g && r.ext !== "mp3") { ttsCache.set(k, r); idb.set("t:" + k, r); }
   return r;
 }
 let actx = null;
@@ -697,7 +697,9 @@ async function renderHist() {
     const url = URL.createObjectURL(it.blob), [pl, del] = row.querySelectorAll("button"), dl = row.querySelector("a");
     dl.href = url; dl.download = it.name;
     pl.onclick = () => { const r = $("result"); r.src = url; r.classList.add("show"); r.scrollIntoView({ behavior: "smooth" }); r.play(); };
-    del.onclick = async () => { if (confirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist(); } };
+    del.onclick = async () => { if (confirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist();
+// Google/mp3 အသံဟောင်းတွေ အလိုလို ရှင်း
+(async () => { let n = 0; for (const k of await idb.keys()) if (String(k).startsWith("t:")) { const v = await idb.get(k); if (v && (v.g || v.ext === "mp3")) { await idb.del(k); n++; } } if (n) log(`🧹 Google အသံဟောင်း ${n} ကြောင်း ဖျက်ပြီး`); })(); } };
     box.appendChild(row);
   }
 }
