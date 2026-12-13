@@ -86,7 +86,8 @@ $("engine").onchange = engineUI; engineUI();
 const sgn = (n) => (n >= 0 ? "+" : "") + n;
 $("edgeRate").oninput = () => ($("edgeRateV").textContent = sgn(+$("edgeRate").value) + "%");
 $("edgePitch").oninput = () => ($("edgePitchV").textContent = sgn(+$("edgePitch").value) + "Hz");
-$("origVol").oninput = () => (localStorage.setItem("dm_recapVolSet", "1"), $("origVolV").textContent = $("origVol").value + "%");
+$("origVol").value = localStorage.getItem("dm_ov") ?? "0"; $("origVolV").textContent = $("origVol").value + "%";
+$("origVol").oninput = () => (localStorage.setItem("dm_ov", $("origVol").value), $("origVolV").textContent = $("origVol").value + "%");
 
 function keys() { return $("keys").value.split(/\s+/).map((s) => s.trim()).filter(Boolean); }
 function log(m) { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; }
@@ -142,7 +143,6 @@ function route() {
   document.querySelectorAll(".num3").forEach((n) => (n.textContent = MODE === "sub" ? "2." : "3."));
   syncChips();
   document.querySelectorAll(".num").forEach((n) => (n.style.display = MODE === "tts" ? "none" : ""));
-  if (recap && !localStorage.getItem("dm_recapVolSet")) { $("origVol").value = 8; $("origVolV").textContent = "8%"; }
   openMenu(false);
   scrollTo(0, 0);
 }
@@ -288,19 +288,22 @@ async function doTranscribe() {
   const prompt = MODE === "recap" ? `Watch this ${duration ? Math.round(duration) + "-second " : ""}video and write a movie-recap narration in ${lang}, ${$("recapTone").value}, like popular Myanmar movie recap channels (narrator tells what is happening and why, uses character descriptions like "the young man" / "the girl" if names unknown, hooks the viewer at the start).
 Split it into timed segments that follow what is on screen at that moment, covering the whole video with no long gaps.
 Return ONLY a JSON array. Each item: {"start": seconds, "end": seconds, "orig": short description of the scene, "tr": ${lang} narration, "g": "${g}"}.
-Segments 3-10 seconds, in order, not overlapping. Each narration must be short enough to be spoken naturally within its time slot (about 2.5 words per second).` : `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
+Segments 3-7 seconds, ONE or two short sentences each, in order, not overlapping. Each narration must fit its slot (about 2.5 Burmese words per second). Describe ONLY what really happens on screen and in the dialogue – do not make things up.` : `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
 LISTEN to how each line is actually said in the original audio (shouting, crying, whispering, angry, scared, laughing, calm...) and keep the same emotion and intensity in the translation (use "!" for shouting, "..." for hesitation).
 Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful")}.
-Keep segments 1-8 seconds, in order, not overlapping. The translation must be short enough to be spoken within its time slot.`;
-  const res = await gemini($("textModel").value.trim(), {
-    contents: [{ parts: [part, { text: prompt }] }],
-    generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
-  });
+Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. Each "tr" must be speakable within its slot: at most about 3 Burmese words per second of the slot (a 3-second slot = about 9 words). Translate the MEANING correctly and naturally like a real Myanmar drama dub; never invent dialogue that is not said.`;
+  const reqBody = { contents: [{ parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } };
+  let res;
+  for (const m of [...new Set(["gemini-3.8-flash", "gemini-3.6-flash", $("textModel").value.trim()])]) {
+    try { res = await gemini(m, reqBody); log(`🧠 ${m} နဲ့ ရေးတယ်`); break; }
+    catch (e) { if (e.net || /location/.test(e.message)) throw e; log(`↪️ ${m} မရ – နောက် model`); if (m === $("textModel").value.trim()) throw e; }
+  }
   const txt = res.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
   let arr;
   try { arr = JSON.parse(txt.replace(/^```json|```$/g, "").trim()); } catch (e) { throw new Error("AI အဖြေ မဖတ်နိုင်ဘူး၊ ထပ်စမ်းပါ"); }
   segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m"), emo: EMO[s.emo] ? s.emo : "normal", how: String(s.how || "").slice(0, 80) }));
   segs.sort((a, b) => a.start - b.start);
+  segs = splitLong(segs);
   renderSegs();
   prog(100);
   log(`✅ စာကြောင်း ${segs.length} ကြောင်းရပြီ။`);
@@ -322,6 +325,31 @@ $("btnPaste").onclick = () => {
   log(`✅ စာ ${lines.length} ကြောင်း ထည့်ပြီး`);
 };
 
+// စာရှည်တဲ့အပိုင်းကို ဝါကျအလိုက် ခွဲ၊ အချိန်ကို စာလုံးအရေအတွက်အလိုက် ဝေ
+function splitLong(arr, maxLen = 60) {
+  const out = [];
+  for (const s of arr) {
+    const t = s.tr.trim();
+    if (t.length <= maxLen) { out.push(s); continue; }
+    let parts = t.split(/(?<=[။!?！？]|\.\.\.|…)\s*/).map((x) => x.trim()).filter(Boolean);
+    // still too long → break at ၊ or spaces
+    parts = parts.flatMap((p) => {
+      if (p.length <= maxLen * 1.3) return [p];
+      const bits = p.split(/(?<=၊)\s*|\s+/).filter(Boolean); const res = []; let cur = "";
+      for (const b of bits) { if ((cur + " " + b).trim().length > maxLen && cur) { res.push(cur.trim()); cur = b; } else cur = (cur + " " + b).trim(); }
+      if (cur) res.push(cur); return res;
+    });
+    parts = parts.reduce((acc, p) => { const l = acc.length - 1; if (l >= 0 && (acc[l] + " " + p).length <= maxLen) acc[l] += " " + p; else acc.push(p); return acc; }, []);
+    if (parts.length < 2) { out.push(s); continue; }
+    const total = parts.reduce((n, p) => n + p.length, 0), span = s.end - s.start; let t0 = s.start;
+    parts.forEach((p, i) => {
+      const d = span * p.length / total;
+      out.push({ ...s, start: +t0.toFixed(2), end: +(t0 + d - (i < parts.length - 1 ? 0.05 : 0)).toFixed(2), tr: p, orig: i === 0 ? s.orig : "" });
+      t0 += d;
+    });
+  }
+  return out;
+}
 function renderSegs() {
   const box = $("segs"); box.innerHTML = "";
   $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length;
@@ -478,7 +506,7 @@ function splitWords(text) {
 }
 async function subPng(text, W) {
   await document.fonts.load(`700 20px "Noto Sans Myanmar"`).catch(() => {});
-  const fs = Math.max(18, Math.round(W * 0.048));
+  const fs = Math.max(16, Math.round(W * 0.04));
   const c = document.createElement("canvas"); const x = c.getContext("2d");
   const font = `700 ${fs}px "Noto Sans Myanmar", sans-serif`;
   x.font = font;
@@ -487,6 +515,7 @@ async function subPng(text, W) {
     if (x.measureText(cur + w).width > maxW && cur.trim()) { lines.push(cur.trim()); cur = w.trimStart(); } else cur += w;
   }
   if (cur.trim()) lines.push(cur.trim());
+  if (lines.length > 2) { const keep = lines.slice(0, 2); keep[1] = keep[1].replace(/\s*\S{0,3}$/, "") + "…"; lines.length = 0; lines.push(...keep); }
   const lh = Math.round(fs * 1.6), pad = Math.round(fs * 0.35);
   const tw = Math.min(W, Math.ceil(Math.max(...lines.map((l) => x.measureText(l).width)) + pad * 2));
   c.width = tw + (tw % 2); c.height = lines.length * lh + pad * 2; c.height += c.height % 2;
@@ -542,6 +571,7 @@ async function build(withVoice) {
     if (audioIn && ov > 0) { af.push(`[0:a]aresample=24000,aformat=channel_layouts=mono,volume=${ov}[base]`); }
     else { af.push(`anullsrc=r=24000:cl=mono,atrim=0:${duration.toFixed(2)}[base]`); }
     mix.push("[base]");
+    let tEnd = 0;
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i]; if (!s.tr.trim()) continue;
       log(`🔊 အသံ ${i + 1}/${segs.length} ...`);
@@ -550,9 +580,11 @@ async function build(withVoice) {
       await ff.writeFile(`v${i}.${ext}`, wav);
       args.push("-i", `v${i}.${ext}`);
       const next = segs[i + 1];
-      const slot = Math.max(0.5, (next ? next.start : duration) - s.start);
-      let tempo = dur > slot ? Math.min(1.8, dur / slot) : 1;
-      const ms = Math.round(s.start * 1000);
+      const st = Math.max(s.start, tEnd); // အရင်စကား မဆုံးခင် မထပ်ပြော
+      const slot = Math.max(0.5, (next ? next.start : duration) - st);
+      let tempo = dur > slot ? Math.min(1.5, dur / slot) : 1;
+      tEnd = st + dur / tempo + 0.1;
+      const ms = Math.round(st * 1000);
       af.push(`[${idx}:a]aresample=24000,aformat=channel_layouts=mono,atempo=${tempo.toFixed(3)},volume=1.6,adelay=${ms}|${ms},apad[a${i}]`);
       mix.push(`[a${i}]`); idx++;
       if ($("engine").value !== "edge") await sleep(400);
