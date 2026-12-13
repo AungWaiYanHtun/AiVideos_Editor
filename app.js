@@ -161,7 +161,7 @@ async function gemini(model, body) {
   const ks = keys();
   if (!ks.length) throw new Error("Gemini API key အရင်ထည့်ပါ");
   const dead = deadKeys[model] || (deadKeys[model] = new Set());
-  let lastErr = "";
+  let lastErr = "", netFails = 0;
   for (let attempt = 0; attempt < ks.length * 3; attempt++) {
     const live = ks.filter((k) => !dead.has(k));
     if (!live.length) { const e = new Error("QUOTA: " + model + " ရဲ့ ဒီနေ့ free limit key အားလုံးပြည့်ပြီ"); e.quota = true; throw e; }
@@ -171,7 +171,12 @@ async function gemini(model, body) {
       r = await fetch(`${geminiBase()}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
-    } catch (e) { lastErr = String(e.message || e); keyIdx++; await sleep(2000); continue; }
+    } catch (e) {
+      lastErr = String(e.message || e); netFails++;
+      if (netFails >= 4) { const er = new Error("🌐 အင်တာနက်/VPN ပြတ်သွားတယ် (Failed to fetch)" + ($("viaWorker").checked ? " – Worker URL မှန်မမှန်စစ်ပါ (သို့) Settings မှာ Worker checkbox ပိတ်ပြီး VPN နဲ့စမ်းပါ" : " – VPN/Wi-Fi စစ်ပြီး စတင်မယ် ပြန်နှိပ်ပါ။ ရပြီးသားအသံတွေ ပြန်မလုပ်ရဘူး")); er.net = true; throw er; }
+      log(`🌐 ချိတ်ဆက်မှု ပြတ်သွားတယ် – ${netFails * 3}s စောင့်ပြီး ပြန်စမ်းမယ်`);
+      await sleep(netFails * 3000); attempt--; continue;
+    }
     if (r.ok) return r.json();
     const t = await r.text();
     lastErr = `${r.status}: ${t.slice(0, 200)}`;
@@ -290,8 +295,14 @@ function renderSegs() {
 }
 
 // ---------- TTS ----------
+const ttsCache = new Map(); // ရပြီးသားအသံ သိမ်းထား – error တက်ရင် ပြန်နှိပ်တဲ့အခါ အစကပြန်မလုပ်ရ
 async function tts(seg) {
-  return $("engine").value === "edge" ? edgeTts(seg) : geminiTts(seg.tr, voiceFor(seg));
+  const e = $("engine").value;
+  const k = [e, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, seg.tr].join("|");
+  if (ttsCache.has(k)) return ttsCache.get(k);
+  const r = e === "edge" ? await edgeTts(seg) : await geminiTts(seg.tr, voiceFor(seg));
+  ttsCache.set(k, r);
+  return r;
 }
 let actx = null;
 async function mp3Duration(u8) {
@@ -365,6 +376,7 @@ async function geminiTts(text, voice) {
     try { return await geminiTtsOne(m, text, voice); }
     catch (e) {
       last = e;
+      if (e.net) throw e;
       if (e.quota || /\b(404|NOT_FOUND)\b/.test(e.message)) { log(`↪️ ${m} မရ – နောက် model စမ်းမယ်`); continue; }
       throw e;
     }
