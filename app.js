@@ -162,6 +162,7 @@ $("file").onchange = () => {
     if (file.size > 150e6) $("vinfo").textContent += " ⚠️ ဖိုင်ကြီးလွန်းရင် ဖုန်းမှာ မနိုင်နိုင်ပါ";
   };
   segs = []; renderSegs();
+  idb.get(vidKey() + ":segs").then((old) => { if (old && old.length && !segs.length) { segs = old; renderSegs(); log(`♻️ ဒီ video ရဲ့ စာကြောင်း ${old.length} ကြောင်းနဲ့ ရပြီးသားအသံတွေ ပြန်ရပြီ – 🚀 နှိပ်ရင် ကျန်တာပဲ ဆက်လုပ်မယ်`); } });
 };
 
 async function getFF() {
@@ -305,7 +306,7 @@ Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. E
   segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m"), emo: EMO[s.emo] ? s.emo : "normal", how: String(s.how || "").slice(0, 80), spk: MODE === "recap" ? "N" : String(s.spk || (s.g === "f" ? "F" : "M")).trim().slice(0, 3).toUpperCase(), age: ["child", "young", "adult", "old"].includes(s.age) ? s.age : "adult", voice: String(s.voice || "").slice(0, 60) }));
   segs.sort((a, b) => a.start - b.start);
   segs = splitLong(segs);
-  renderSegs();
+  renderSegs(); saveSegs();
   if (MODE !== "recap") { const m = speakerMap(); log("👥 ဇာတ်ကောင် " + Object.entries(m).map(([id, v]) => `${id}${v.g === "f" ? "♀" : "♂"}→${v.voice}`).join(", ")); }
   prog(100);
   log(`✅ စာကြောင်း ${segs.length} ကြောင်းရပြီ။`);
@@ -372,19 +373,27 @@ function renderSegs() {
     if (d.querySelector('[data-k="spk"]')) d.querySelector('[data-k="spk"]').value = s.spk || "";
     d.querySelector('[data-k="emo"]').value = s.emo || "normal";
     d.querySelectorAll("[data-k]").forEach((el) => (el.oninput = el.onchange = () => {
-      const k = el.dataset.k; s[k] = (k === "start" || k === "end") ? parseFloat(el.value) || 0 : (k === "spk" ? el.value.trim().toUpperCase() : el.value); if (k === "emo") s.how = "";
+      const k = el.dataset.k; s[k] = (k === "start" || k === "end") ? parseFloat(el.value) || 0 : (k === "spk" ? el.value.trim().toUpperCase() : el.value); if (k === "emo") s.how = ""; saveSegs();
     }));
-    d.querySelector(".del").onclick = () => { segs.splice(i, 1); renderSegs(); };
+    d.querySelector(".del").onclick = () => { segs.splice(i, 1); renderSegs(); saveSegs(); };
     box.appendChild(d);
   });
 }
 
 // ---------- TTS ----------
+// ---------- IndexedDB: page ပိတ်/refresh လုပ်လည်း ရပြီးသားအသံနဲ့ စာကြောင်း မပျောက်အောင် ----------
+const idb = (() => { let d; const open = () => d || (d = new Promise((r, j) => { const q = indexedDB.open("recapyoon", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); }));
+  const tx = async (m, f) => { const db = await open(); return new Promise((r, j) => { const t = db.transaction("kv", m); const q = f(t.objectStore("kv")); t.oncomplete = () => r(q && q.result); t.onerror = () => j(t.error); }); };
+  return { get: (k) => tx("readonly", (o) => o.get(k)).catch(() => undefined), set: (k, v) => tx("readwrite", (o) => o.put(v, k)).catch(() => {}) }; })();
+const vidKey = () => file ? `v:${file.name}:${file.size}` : "";
+const saveSegs = () => { if (vidKey()) idb.set(vidKey() + ":segs", JSON.parse(JSON.stringify(segs))); };
 const ttsCache = new Map(); // ရပြီးသားအသံ သိမ်းထား – error တက်ရင် ပြန်နှိပ်တဲ့အခါ အစကပြန်မလုပ်ရ
 async function tts(seg) {
   const e = $("engine").value;
   const k = [e, seg.spk, seg.age, seg.voice, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, $("followEmo").checked, seg.emo, seg.how, seg.tr].join("|");
   if (ttsCache.has(k)) return ttsCache.get(k);
+  const saved = await idb.get("t:" + k);
+  if (saved && saved.wav) { ttsCache.set(k, saved); return saved; }
   let r;
   if (e === "edge") r = await edgeTts(seg);
   else {
@@ -395,7 +404,7 @@ async function tts(seg) {
       try { r = await edgeTts(seg); } catch (e2) { throw er; }
     }
   }
-  ttsCache.set(k, r);
+  ttsCache.set(k, r); idb.set("t:" + k, r);
   return r;
 }
 let actx = null;
