@@ -384,16 +384,16 @@ function renderSegs() {
 // ---------- IndexedDB: page ပိတ်/refresh လုပ်လည်း ရပြီးသားအသံနဲ့ စာကြောင်း မပျောက်အောင် ----------
 const idb = (() => { let d; const open = () => d || (d = new Promise((r, j) => { const q = indexedDB.open("recapyoon", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); }));
   const tx = async (m, f) => { const db = await open(); return new Promise((r, j) => { const t = db.transaction("kv", m); const q = f(t.objectStore("kv")); t.oncomplete = () => r(q && q.result); t.onerror = () => j(t.error); }); };
-  return { get: (k) => tx("readonly", (o) => o.get(k)).catch(() => undefined), set: (k, v) => tx("readwrite", (o) => o.put(v, k)).catch(() => {}) }; })();
+  return { get: (k) => tx("readonly", (o) => o.get(k)).catch(() => undefined), set: (k, v) => tx("readwrite", (o) => o.put(v, k)).catch(() => {}), del: (k) => tx("readwrite", (o) => o.delete(k)).catch(() => {}), keys: () => tx("readonly", (o) => o.getAllKeys()).catch(() => []) }; })();
 const vidKey = () => file ? `v:${file.name}:${file.size}` : "";
 const saveSegs = () => { if (vidKey()) idb.set(vidKey() + ":segs", JSON.parse(JSON.stringify(segs))); };
 const ttsCache = new Map(); // ရပြီးသားအသံ သိမ်းထား – error တက်ရင် ပြန်နှိပ်တဲ့အခါ အစကပြန်မလုပ်ရ
 async function tts(seg) {
   const e = $("engine").value;
   const k = [e, seg.spk, seg.age, seg.voice, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, $("followEmo").checked, seg.emo, seg.how, seg.tr].join("|");
-  if (ttsCache.has(k)) return ttsCache.get(k);
+  if (ttsCache.has(k) && !ttsCache.get(k).g) return ttsCache.get(k);
   const saved = await idb.get("t:" + k);
-  if (saved && saved.wav) { ttsCache.set(k, saved); return saved; }
+  if (saved && saved.wav && !saved.g) { ttsCache.set(k, saved); return saved; }
   let r;
   if (e === "edge") r = await edgeTts(seg);
   else {
@@ -404,7 +404,7 @@ async function tts(seg) {
       try { r = await edgeTts(seg); } catch (e2) { log("⏸️ Gemini limit ပြည့်လို့ ရပ်ထားတယ် – ရပြီးသားအသံတွေ သိမ်းထားတယ်။ Key အသစ်ထည့် (သို့) 2:30 PM နောက်မှ 🚀 ပြန်နှိပ်ရင် ကျန်တာပဲ ဆက်လုပ်မယ်"); throw er; }
     }
   }
-  ttsCache.set(k, r); idb.set("t:" + k, r);
+  if (!r.g) { ttsCache.set(k, r); idb.set("t:" + k, r); }
   return r;
 }
 let actx = null;
@@ -683,7 +683,30 @@ async function build(withVoice) {
   const a = $("dl"); a.href = url; a.download = (withVoice ? "dubbed_" : "subbed_") + (file.name.replace(/\.\w+$/, "")) + ".mp4"; a.classList.remove("hidden"); a.textContent = "⬇️ Video Download";
   prog(100);
   log("✅ ပြီးပါပြီ!");
+  idb.set("h:" + Date.now(), { name: a.download, blob: new Blob([data.buffer], { type: "video/mp4" }) }).then(renderHist);
 }
+// ---------- History ----------
+async function renderHist() {
+  const box = $("hist"); if (!box) return;
+  const ks = (await idb.keys()).filter((k) => String(k).startsWith("h:")).sort().reverse();
+  box.innerHTML = ks.length ? "" : "<p class='muted'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>";
+  for (const k of ks) {
+    const it = await idb.get(k); if (!it) continue;
+    const d = new Date(+k.slice(2)), row = document.createElement("div"); row.className = "hrow";
+    row.innerHTML = `<span>${it.name}<br><small>${d.toLocaleString()} · ${(it.blob.size / 1048576).toFixed(1)} MB</small></span><button type="button">▶️</button><a download>⬇️</a><button type="button">🗑️</button>`;
+    const url = URL.createObjectURL(it.blob), [pl, del] = row.querySelectorAll("button"), dl = row.querySelector("a");
+    dl.href = url; dl.download = it.name;
+    pl.onclick = () => { const r = $("result"); r.src = url; r.classList.add("show"); r.scrollIntoView({ behavior: "smooth" }); r.play(); };
+    del.onclick = async () => { if (confirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist(); } };
+    box.appendChild(row);
+  }
+}
+$("clearCache").onclick = async () => {
+  if (!confirm("သိမ်းထားတဲ့ အသံ/စာကြောင်း cache အကုန်ဖျက်မလား? (History video တွေ မဖျက်ဘူး)")) return;
+  for (const k of await idb.keys()) if (/^(t:|v:)/.test(String(k))) await idb.del(k);
+  ttsCache.clear(); log("🧹 Cache ဖျက်ပြီး – နောက်တစ်ခါ အသံအသစ်ကနေ ပြန်လုပ်မယ်");
+};
+renderHist();
 $("btnDub").onclick = () => run(() => build(true));
 $("btnSubVid").onclick = () => run(() => { if (!$("subOn").checked) $("subOn").checked = true; return build(false); });
 
