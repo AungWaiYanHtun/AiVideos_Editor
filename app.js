@@ -9,7 +9,18 @@ const FEMALE = ["Kore", "Aoede", "Leda", "Zephyr", "Autonoe", "Callirrhoe", "Des
 let ffmpeg = null;
 let file = null;
 let duration = 0, vW = 0, vH = 0;
-let segs = []; // {start,end,orig,tr,g}
+let segs = []; // {start,end,orig,tr,g,emo,how}
+const EMO = {
+  normal: { l: "😐 ရိုးရိုး", say: "", edge: [0, 0, 0] },
+  shout: { l: "📢 အော်", say: "SHOUTING very loudly with full intensity", edge: [10, 8, 40] },
+  angry: { l: "😠 ဒေါသ", say: "angrily and forcefully", edge: [8, 4, 30] },
+  cry: { l: "😭 ငို", say: "crying, voice breaking with tears", edge: [-10, -2, -10] },
+  sad: { l: "😢 ဝမ်းနည်း", say: "sadly and softly", edge: [-12, -4, -15] },
+  whisper: { l: "🤫 တိုးတိုး", say: "whispering very quietly", edge: [-8, -6, -40] },
+  happy: { l: "😊 ပျော်", say: "happily and cheerfully", edge: [6, 5, 5] },
+  laugh: { l: "😂 ရယ်", say: "laughing while speaking", edge: [5, 5, 5] },
+  scared: { l: "😨 ကြောက်", say: "fearfully, trembling and panicked", edge: [12, 6, 0] },
+};
 let keyIdx = 0;
 let busy = false;
 
@@ -239,7 +250,8 @@ async function doTranscribe() {
 Split it into timed segments that follow what is on screen at that moment, covering the whole video with no long gaps.
 Return ONLY a JSON array. Each item: {"start": seconds, "end": seconds, "orig": short description of the scene, "tr": ${lang} narration, "g": "${g}"}.
 Segments 3-10 seconds, in order, not overlapping. Each narration must be short enough to be spoken naturally within its time slot (about 2.5 words per second).` : `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
-Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure)}.
+LISTEN to how each line is actually said in the original audio (shouting, crying, whispering, angry, scared, laughing, calm...) and keep the same emotion and intensity in the translation (use "!" for shouting, "..." for hesitation).
+Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful")}.
 Keep segments 1-8 seconds, in order, not overlapping. The translation must be short enough to be spoken within its time slot.`;
   const res = await gemini($("textModel").value.trim(), {
     contents: [{ parts: [part, { text: prompt }] }],
@@ -248,7 +260,7 @@ Keep segments 1-8 seconds, in order, not overlapping. The translation must be sh
   const txt = res.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
   let arr;
   try { arr = JSON.parse(txt.replace(/^```json|```$/g, "").trim()); } catch (e) { throw new Error("AI အဖြေ မဖတ်နိုင်ဘူး၊ ထပ်စမ်းပါ"); }
-  segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m") }));
+  segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m"), emo: EMO[s.emo] ? s.emo : "normal", how: String(s.how || "").slice(0, 80) }));
   segs.sort((a, b) => a.start - b.start);
   renderSegs();
   prog(100);
@@ -280,14 +292,16 @@ function renderSegs() {
       <input type="number" step="0.1" value="${s.start}" data-k="start"> →
       <input type="number" step="0.1" value="${s.end}" data-k="end">
       <select data-k="g"><option value="m">♂</option><option value="f">♀</option></select>
+      <select data-k="emo">${Object.entries(EMO).map(([k, v]) => `<option value="${k}">${v.l}</option>`).join("")}</select>
       <button class="del">✕</button></div>
       ${s.orig ? `<div class="orig"></div>` : ""}
       <textarea data-k="tr"></textarea>`;
     if (s.orig) d.querySelector(".orig").textContent = s.orig;
     d.querySelector("textarea").value = s.tr;
-    d.querySelector("select").value = s.g;
+    d.querySelector('[data-k="g"]').value = s.g;
+    d.querySelector('[data-k="emo"]').value = s.emo || "normal";
     d.querySelectorAll("[data-k]").forEach((el) => (el.oninput = el.onchange = () => {
-      const k = el.dataset.k; s[k] = (k === "start" || k === "end") ? parseFloat(el.value) || 0 : el.value;
+      const k = el.dataset.k; s[k] = (k === "start" || k === "end") ? parseFloat(el.value) || 0 : el.value; if (k === "emo") s.how = "";
     }));
     d.querySelector(".del").onclick = () => { segs.splice(i, 1); renderSegs(); };
     box.appendChild(d);
@@ -298,9 +312,9 @@ function renderSegs() {
 const ttsCache = new Map(); // ရပြီးသားအသံ သိမ်းထား – error တက်ရင် ပြန်နှိပ်တဲ့အခါ အစကပြန်မလုပ်ရ
 async function tts(seg) {
   const e = $("engine").value;
-  const k = [e, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, seg.tr].join("|");
+  const k = [e, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, $("followEmo").checked, seg.emo, seg.how, seg.tr].join("|");
   if (ttsCache.has(k)) return ttsCache.get(k);
-  const r = e === "edge" ? await edgeTts(seg) : await geminiTts(seg.tr, voiceFor(seg));
+  const r = e === "edge" ? await edgeTts(seg) : await geminiTts(seg.tr, voiceFor(seg), seg);
   ttsCache.set(k, r);
   return r;
 }
@@ -318,6 +332,7 @@ async function edgeTts(seg) {
   if (/[!！]/.test(t)) { pitch += 6; vol = 30; rate += 8; }
   if (/(\.\.\.|…)/.test(t)) { rate -= 12; pitch -= 3; }
   if (/[?？]/.test(t)) { pitch += 3; }
+  if ($("followEmo").checked && EMO[seg.emo]) { const [dr, dp, dv] = EMO[seg.emo].edge; rate += dr; pitch += dp; vol = Math.max(vol, 0) + dv; }
   const voice = seg.g === "f" ? $("edgeFemale").value : $("edgeMale").value;
   let lastErr = "";
   for (let i = 0; i < 3; i++) {
@@ -334,17 +349,20 @@ async function edgeTts(seg) {
   throw new Error("Edge အသံ မရဘူး: " + lastErr);
 }
 const NEW_TTS = "gemini-3.8-flash-tts";
-function lineStyle(text) {
+function lineStyle(text, seg) {
+  if (seg && $("followEmo").checked && EMO[seg.emo] && (seg.emo !== "normal" || seg.how)) {
+    return [EMO[seg.emo]?.say, seg.how, "keep the exact emotion and loudness of the original actor"].filter(Boolean).join(", ");
+  }
   let st = $("style").value;
   if (/[!！]/.test(text)) st += ", loud and intense";
   if (/(\.\.\.|…)/.test(text)) st += ", with hesitation";
   return st;
 }
-async function geminiTtsOne(model, text, voice) {
+async function geminiTtsOne(model, text, voice, seg) {
   const legacy = /2\.5-.*tts|3\.1-flash-tts-preview/.test(model);
   const body = legacy
-    ? { contents: [{ parts: [{ text: `Say this ${$("style").value}: ${text}` }] }] }
-    : { contents: [{ parts: [{ text, speech_metadata: { style: lineStyle(text) } }] }] };
+    ? { contents: [{ parts: [{ text: `Say this ${lineStyle(text, seg)}: ${text}` }] }] }
+    : { contents: [{ parts: [{ text, speech_metadata: { style: lineStyle(text, seg) } }] }] };
   body.generationConfig = { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } };
   const res = await gemini(model, body);
   const p = res.candidates?.[0]?.content?.parts?.find((x) => x.inlineData || x.inline_data);
@@ -368,12 +386,12 @@ async function geminiTtsOne(model, text, voice) {
   return { wav: wavFromPcm(bytes, rate), dur: bytes.length / 2 / rate, ext: "wav" };
 }
 const TTS_FALLBACK = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts"];
-async function geminiTts(text, voice) {
+async function geminiTts(text, voice, seg) {
   const first = $("ttsModel").value.trim() || NEW_TTS;
   const chain = [first, NEW_TTS, ...TTS_FALLBACK].filter((m, i, a) => a.indexOf(m) === i);
   let last;
   for (const m of chain) {
-    try { return await geminiTtsOne(m, text, voice); }
+    try { return await geminiTtsOne(m, text, voice, seg); }
     catch (e) {
       last = e;
       if (e.net) throw e;
