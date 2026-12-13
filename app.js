@@ -385,7 +385,16 @@ async function tts(seg) {
   const e = $("engine").value;
   const k = [e, seg.spk, seg.age, seg.voice, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, $("followEmo").checked, seg.emo, seg.how, seg.tr].join("|");
   if (ttsCache.has(k)) return ttsCache.get(k);
-  const r = e === "edge" ? await edgeTts(seg) : await geminiTts(seg.tr, voiceFor(seg), seg);
+  let r;
+  if (e === "edge") r = await edgeTts(seg);
+  else {
+    try { r = await geminiTts(seg.tr, voiceFor(seg), seg); }
+    catch (er) {
+      if (er.net) throw er;
+      log("↪️ ဒီစာကြောင်း Gemini မရ – Edge အသံနဲ့ အစားထိုး");
+      try { r = await edgeTts(seg); } catch (e2) { throw er; }
+    }
+  }
   ttsCache.set(k, r);
   return r;
 }
@@ -439,15 +448,21 @@ function lineStyle0(text, seg) {
   return st;
 }
 async function geminiTtsOne(model, text, voice, seg) {
+  try { return await geminiTtsTry(model, text, voice, seg, true); }
+  catch (e) { if (!e.noaudio) throw e; }
+  // style ကြောင့် အသံမထွက်ရင် style မပါဘဲ ထပ်စမ်း
+  return await geminiTtsTry(model, text.replace(/[\u0000-\u001f*_#"“”]/g, " ").trim(), voice, null, false);
+}
+async function geminiTtsTry(model, text, voice, seg, styled) {
   const legacy = /2\.5-.*tts|3\.1-flash-tts-preview/.test(model);
   const body = legacy
-    ? { contents: [{ parts: [{ text: `Say this ${lineStyle(text, seg)}: ${text}` }] }] }
-    : { contents: [{ parts: [{ text, speech_metadata: { style: lineStyle(text, seg) } }] }] };
+    ? { contents: [{ parts: [{ text: styled ? `Say this ${lineStyle(text, seg)}: ${text}` : `Read aloud in Burmese: ${text}` }] }] }
+    : { contents: [{ parts: styled ? [{ text, speech_metadata: { style: lineStyle(text, seg) } }] : [{ text }] }] };
   body.generationConfig = { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } };
   const res = await gemini(model, body);
   const p = res.candidates?.[0]?.content?.parts?.find((x) => x.inlineData || x.inline_data);
   const id = p && (p.inlineData || p.inline_data);
-  if (!id) throw new Error("အသံ မထွက်ဘူး (model က ဒီဘာသာ မရနိုင်)");
+  if (!id) { const er = new Error("အသံ မထွက်ဘူး (" + model + ")"); er.noaudio = true; throw er; }
   const bytes = unb64(id.data);
   // 3.8 TTS returns a full WAV (RIFF); older models return raw PCM
   if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
@@ -466,16 +481,18 @@ async function geminiTtsOne(model, text, voice, seg) {
   return { wav: wavFromPcm(bytes, rate), dur: bytes.length / 2 / rate, ext: "wav" };
 }
 const TTS_FALLBACK = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts"];
+const deadTts = new Set(); // ဒီတစ်ခါသုံးနေတုန်း limit ပြည့်တဲ့ model တွေ ထပ်မစမ်း
 async function geminiTts(text, voice, seg) {
   const first = $("ttsModel").value.trim() || NEW_TTS;
-  const chain = [first, NEW_TTS, ...TTS_FALLBACK].filter((m, i, a) => a.indexOf(m) === i);
+  const chain = [first, NEW_TTS, ...TTS_FALLBACK].filter((m, i, a) => a.indexOf(m) === i && !deadTts.has(m));
   let last;
   for (const m of chain) {
     try { return await geminiTtsOne(m, text, voice, seg); }
     catch (e) {
       last = e;
       if (e.net) throw e;
-      if (e.quota || /\b(404|NOT_FOUND)\b/.test(e.message)) { log(`↪️ ${m} မရ – နောက် model စမ်းမယ်`); continue; }
+      if (e.quota || /\b(404|NOT_FOUND)\b/.test(e.message)) { deadTts.add(m); log(`↪️ ${m} မရ – နောက် model စမ်းမယ်`); continue; }
+      if (e.noaudio) { log(`↪️ ${m} ဒီစာကြောင်း အသံမထွက် – နောက် model`); continue; }
       throw e;
     }
   }
