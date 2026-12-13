@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DubMyan – AI Video ဘာသာပြန်</title>
+<title>RecapYoon – AI Video Recap &amp; Dubbing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -15,12 +15,12 @@
 <body>
 <div class="topbar">
   <button id="menuBtn" class="iconbtn" aria-label="Menu">☰</button>
-  <span class="brand">🎙️ DubMyan</span>
+  <span class="brand">🎬 RecapYoon</span>
   <span id="pageTitle" class="ptitle"></span>
 </div>
 <div id="shade" class="hidden"></div>
 <nav id="drawer">
-  <div class="dhead">🎙️ DubMyan</div>
+  <div class="dhead">🎬 RecapYoon</div>
   <a href="#home">🏠 ပင်မစာမျက်နှာ</a>
   <a href="#dub">🎙️ AI အသံဘာသာပြန် (Dubbing)</a>
   <a href="#recap">🎬 Movie Recap</a>
@@ -53,7 +53,7 @@
     <label>စာ model <input id="textModel" value="gemini-3.5-flash-lite"></label>
     <label>အသံ model <input id="ttsModel" value="gemini-3.8-flash-tts"></label>
   </details>
-  <label>Worker URL (Edge အသံ + Gemini ဖြတ်ပို့) <input id="edgeUrl" placeholder="https://dubmyan-worker.xxxx.workers.dev"></label>
+  <label>Worker URL (Edge အသံ + Gemini ဖြတ်ပို့) <input id="edgeUrl" placeholder="https://recapyoon-worker.xxxx.workers.dev"></label>
     <label class="chk"><input type="checkbox" id="viaWorker"> Gemini ကို Worker ကနေပို့ (VPN မလိုအောင်)</label>
 </section>
 
@@ -141,7 +141,7 @@
   <label>အသံ <select id="ttsG"><option value="m">ယောကျ်ား</option><option value="f">မိန်းမ</option></select></label>
   <button id="btnTTS">🔊 အသံထုတ်မယ်</button>
   <audio id="ttsAudio" controls></audio>
-  <a id="ttsDl" class="hidden dlbtn" download="dubmyan_voice.mp3">⬇️ MP3 Download</a>
+  <a id="ttsDl" class="hidden dlbtn" download="recapyoon_voice.mp3">⬇️ MP3 Download</a>
 </section>
 
 <section class="card" data-p="dub recap sub">

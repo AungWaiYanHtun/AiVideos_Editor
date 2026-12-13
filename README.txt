@@ -1,4 +1,4 @@
-DubMyan – အကုန်ပြည့်စုံ ဖိုင်များ (17 ဖိုင် + README)
+RecapYoon – အကုန်ပြည့်စုံ ဖိုင်များ (17 ဖိုင် + README)
 
 A. Website + App တင်နည်း
 1. GitHub > New repository > AiVideos_Editor > Public > Create repository

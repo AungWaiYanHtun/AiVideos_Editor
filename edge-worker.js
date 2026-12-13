@@ -1,4 +1,4 @@
-// DubMyan Edge TTS – Cloudflare Worker (single file, paste into dashboard editor)
+// RecapYoon Edge TTS – Cloudflare Worker (single file, paste into dashboard editor)
 // Port of edge-tts (python 7.4.2) drm.generate_sec_ms_gec_v2 using BigInt.
 const M = 0xFFFFFFFFn;
 const INITIAL = [0x6A09E667n, 0xBB67AE85n, 0x3C6EF372n, 0xA54FF53An, 0x510E527Fn, 0x9B05688Cn, 0x1F83D9ABn, 0x5BE0CD19n];
@@ -120,7 +120,7 @@ function secMsGec(unix) {
   const [c1, c2] = cs64(data, dg);
   return `${hex([...le32bytes(c1), ...le32bytes(c2)])}-${hex(dg)}`;
 }
-// DubMyan Edge TTS Worker (Cloudflare Workers)
+// RecapYoon Edge TTS Worker (Cloudflare Workers)
 // POST /tts  {"text":"...","voice":"my-MM-ThihaNeural","rate":"+0%","pitch":"+0Hz","volume":"+0%"}  -> audio/mpeg
 
 const CHROME = "143.0.3650.75";
@@ -200,7 +200,7 @@ export default {
   async fetch(req) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const u = new URL(req.url);
-    if (u.pathname === "/" ) return new Response("DubMyan Worker OK", { headers: CORS });
+    if (u.pathname === "/" ) return new Response("RecapYoon Worker OK", { headers: CORS });
     if (u.pathname.startsWith("/gemini/")) {
       // Gemini proxy: browser -> this worker -> Google (avoids "User location is not supported")
       const target = "https://generativelanguage.googleapis.com" + u.pathname.slice(7) + u.search;
