@@ -15,8 +15,8 @@ let busy = false;
 
 // ---------- setup ----------
 $("keys").value = localStorage.getItem("dm_keys") || "";
-$("textModel").value = localStorage.getItem("dm_tm") || $("textModel").value;
-$("ttsModel").value = localStorage.getItem("dm_ttm") || $("ttsModel").value;
+{ const t = localStorage.getItem("dm_tm"); $("textModel").value = t && t !== "gemini-2.5-flash" ? t : "gemini-3.5-flash-lite"; }
+{ const t = localStorage.getItem("dm_ttm"); $("ttsModel").value = t && !/2\.5-flash-preview-tts|2\.5-pro-preview-tts/.test(t) ? t : "gemini-3.8-flash-tts"; }
 for (const [sel, list, def] of [["maleVoice", MALE, "Puck"], ["femaleVoice", FEMALE, "Kore"]]) {
   list.forEach((v) => $(sel).add(new Option(v, v)));
   $(sel).value = localStorage.getItem("dm_" + sel) || def;
@@ -270,17 +270,40 @@ async function edgeTts(seg) {
   }
   throw new Error("Edge အသံ မရဘူး: " + lastErr);
 }
+const NEW_TTS = "gemini-3.8-flash-tts";
+function lineStyle(text) {
+  let st = $("style").value;
+  if (/[!！]/.test(text)) st += ", loud and intense";
+  if (/(\.\.\.|…)/.test(text)) st += ", with hesitation";
+  return st;
+}
 async function geminiTts(text, voice) {
-  const res = await gemini($("ttsModel").value.trim(), {
-    contents: [{ parts: [{ text: `Say this ${$("style").value}: ${text}` }] }],
-    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-  });
+  let model = $("ttsModel").value.trim() || NEW_TTS;
+  const legacy = /2\.5-.*tts|3\.1-flash-tts-preview/.test(model);
+  const body = legacy
+    ? { contents: [{ parts: [{ text: `Say this ${$("style").value}: ${text}` }] }] }
+    : { contents: [{ parts: [{ text, speech_metadata: { style: lineStyle(text) } }] }] };
+  body.generationConfig = { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } };
+  const res = await gemini(model, body);
   const p = res.candidates?.[0]?.content?.parts?.find((x) => x.inlineData || x.inline_data);
   const id = p && (p.inlineData || p.inline_data);
   if (!id) throw new Error("အသံ မထွက်ဘူး (model က ဒီဘာသာ မရနိုင်)");
-  const pcm = unb64(id.data);
+  const bytes = unb64(id.data);
+  // 3.8 TTS returns a full WAV (RIFF); older models return raw PCM
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const rate = dv.getUint32(24, true), ch = dv.getUint16(22, true), bits = dv.getUint16(34, true);
+    let o = 12, dataLen = bytes.length - 44;
+    while (o + 8 <= bytes.length) {
+      const idc = String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
+      const sz = dv.getUint32(o + 4, true);
+      if (idc === "data") { dataLen = Math.min(sz, bytes.length - o - 8); break; }
+      o += 8 + sz + (sz & 1);
+    }
+    return { wav: bytes, dur: dataLen / (rate * ch * (bits / 8)), ext: "wav" };
+  }
   const rate = parseInt((id.mimeType || id.mime_type || "").match(/rate=(\d+)/)?.[1] || "24000");
-  return { wav: wavFromPcm(pcm, rate), dur: pcm.length / 2 / rate, ext: "wav" };
+  return { wav: wavFromPcm(bytes, rate), dur: bytes.length / 2 / rate, ext: "wav" };
 }
 function wavFromPcm(pcm, rate) {
   const h = new ArrayBuffer(44), v = new DataView(h);
