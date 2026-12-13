@@ -26,6 +26,7 @@ let busy = false;
 
 // ---------- setup ----------
 $("keys").value = localStorage.getItem("dm_keys") || "";
+setTimeout(renderKeys, 0);
 { const t = localStorage.getItem("dm_tm"); $("textModel").value = t && t !== "gemini-2.5-flash" ? t : "gemini-3.5-flash-lite"; }
 { const t = localStorage.getItem("dm_ttm"); $("ttsModel").value = t && !/2\.5-flash-preview-tts|2\.5-pro-preview-tts/.test(t) ? t : "gemini-3.8-flash-tts"; }
 for (const [sel, list, def] of [["maleVoice", MALE, "Puck"], ["femaleVoice", FEMALE, "Kore"]]) {
@@ -33,7 +34,37 @@ for (const [sel, list, def] of [["maleVoice", MALE, "Puck"], ["femaleVoice", FEM
   $(sel).value = localStorage.getItem("dm_" + sel) || def;
   $(sel).onchange = () => localStorage.setItem("dm_" + sel, $(sel).value);
 }
+// ---------- key list ----------
+function renderKeys(blank) {
+  const box = $("keyList"); if (!box) return;
+  const ks = $("keys").value.split(/\s+/).filter(Boolean);
+  box.innerHTML = "";
+  (ks.length && !blank ? ks : [...ks, ""]).forEach((k, i) => {
+    const deadIn = Object.keys(deadKeys).filter((m) => deadKeys[m].has(k) && /tts/.test(m)).length;
+    const row = document.createElement("div"); row.className = "krow";
+    row.innerHTML = `<span class="kn">${i + 1}</span><input type="password" placeholder="Key ${i + 1} ကူးထည့်ပါ"><span class="kst"></span><button type="button" class="kdel">✕</button>`;
+    const inp = row.querySelector("input"); inp.value = k;
+    row.querySelector(".kst").textContent = !k ? "" : deadIn ? "🔴" : "🟢";
+    row.querySelector(".kst").title = deadIn ? "ဒီနေ့ အသံ limit ပြည့်" : "အသုံးပြုလို့ရ";
+    inp.onfocus = () => (inp.type = "text"); inp.onblur = () => { inp.type = "password"; syncKeys(); };
+    row.querySelector(".kdel").onclick = () => { inp.value = ""; syncKeys(); };
+    box.appendChild(row);
+  });
+  const live = ks.filter((k) => !Object.keys(deadKeys).some((m) => /tts/.test(m) && deadKeys[m].has(k)));
+  $("keyStat").textContent = ks.length ? `Key ${ks.length} ခု · အသံအတွက် ကျန် ${live.length} ခု · limit ပြည့်ရင် နောက် key ကို အလိုလိုပြောင်းမယ် (မနက်ဖြန် နေ့လည် 2:30 ပြန်ပြည့်)` : "Key မရှိသေးဘူး";
+}
+function syncKeys() {
+  const ks = [...document.querySelectorAll("#keyList input")].map((i) => i.value.trim()).filter(Boolean);
+  const uniq = [...new Set(ks)];
+  $("keys").value = uniq.join("\n"); localStorage.setItem("dm_keys", $("keys").value); renderKeys();
+}
+$("addKey").onclick = () => { syncKeys(); renderKeys(true); const ins = document.querySelectorAll("#keyList input"); const last = ins[ins.length - 1]; last.type = "text"; last.focus(); };
+$("pasteKeys").onclick = async () => {
+  try { const t = await navigator.clipboard.readText(); const found = t.match(/(AIza[0-9A-Za-z_\-]{30,}|AQ\.[0-9A-Za-z_\-.]{20,})/g) || []; if (!found.length) return alert("Clipboard ထဲမှာ key မတွေ့ဘူး"); $("keys").value += "\n" + found.join("\n"); syncKeys(); log(`✅ Key ${found.length} ခု ထည့်ပြီး`); }
+  catch { alert("Paste ခွင့်မရဘူး – အကွက်ထဲ ကိုယ်တိုင်ကူးထည့်ပါ"); }
+};
 $("saveKeys").onclick = () => {
+  syncKeys();
   localStorage.setItem("dm_keys", $("keys").value.trim());
   localStorage.setItem("dm_tm", $("textModel").value.trim());
   localStorage.setItem("dm_ttm", $("ttsModel").value.trim());
@@ -163,7 +194,15 @@ async function hasAudio(ff) {
 }
 
 // ---------- Gemini ----------
-const deadKeys = {}; // model -> Set of exhausted keys (this session)
+// model -> Set of exhausted keys; Google resets daily at midnight Pacific (08:00 UTC) – saved so reload doesn't retry dead keys
+const quotaDay = () => new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10);
+const deadKeys = (() => {
+  try { const o = JSON.parse(localStorage.getItem("dm_dead") || "{}"); if (o.day !== quotaDay()) return {}; const r = {}; for (const m in o.d) r[m] = new Set(o.d[m]); return r; } catch { return {}; }
+})();
+function saveDead() {
+  const d = {}; for (const m in deadKeys) d[m] = [...deadKeys[m]];
+  localStorage.setItem("dm_dead", JSON.stringify({ day: quotaDay(), d })); renderKeys();
+}
 function geminiBase() {
   const w = $("edgeUrl").value.trim().replace(/\/+$/, "");
   return ($("viaWorker")?.checked && w) ? w + "/gemini" : "https://generativelanguage.googleapis.com";
@@ -193,7 +232,7 @@ async function gemini(model, body) {
     lastErr = `${r.status}: ${t.slice(0, 200)}`;
     if (/location is not supported/i.test(t)) throw new Error("📍 Google က ဒီနိုင်ငံကနေ မပေးသုံးဘူး – VPN ကို Singapore/Japan/US ပြောင်းပါ (သို့) Settings မှာ \"Gemini ကို Worker ကနေပို့\" ဖွင့်ပါ");
     if (r.status === 429 && /exceeded your current quota|per day|PerDay/i.test(t)) {
-      dead.add(key); keyIdx++;
+      dead.add(key); keyIdx++; saveDead();
       log(`⚠️ Key တစ်ခု ${model} limit ပြည့် – နောက် key ပြောင်းမယ်`);
       continue;
     }

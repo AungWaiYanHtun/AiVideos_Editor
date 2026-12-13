@@ -65,3 +65,9 @@ button.big{padding:15px;font-size:17px;font-weight:700;background:linear-gradien
 .free{font-size:11px;background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;vertical-align:middle}
 details.adv summary,#segBox summary{cursor:pointer;color:#c8cdea;font-size:15px}
 details.adv[open] summary{margin-bottom:8px}
+.krow{display:flex;align-items:center;gap:6px;margin:6px 0}
+.krow input{flex:1}
+.kn{width:20px;color:#8b93bb;font-size:13px;text-align:center}
+.kst{width:20px;text-align:center}
+.kdel{width:auto;margin:0;padding:6px 10px;background:#3b1d3a;font-size:13px}
+.row .ghost{flex:1}

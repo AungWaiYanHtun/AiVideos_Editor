@@ -44,7 +44,14 @@
 
 <section class="card" data-p="settings">
   <h2>🔑 Gemini API Keys</h2>
-  <textarea id="keys" rows="3" placeholder="တစ်ကြောင်းကို key တစ်ခု။ limit ပြည့်ရင် နောက် key ကို အလိုလိုပြောင်းမယ်"></textarea>
+  <textarea id="keys" class="hidden"></textarea>
+  <div id="keyList"></div>
+  <div class="row">
+    <button type="button" id="addKey" class="ghost">➕ Key ထပ်ထည့်</button>
+    <button type="button" id="pasteKeys" class="ghost">📋 Paste</button>
+  </div>
+  <p id="keyStat" class="small"></p>
+  <p class="small">💡 Limit က Gmail အကောင့်တစ်ခုချင်းစီ သီးခြားဖြစ်လို့ မတူတဲ့ Gmail တွေက key ထည့်မှ ပိုသုံးရမယ်။</p>
   <div class="row small">
     <a href="https://aistudio.google.com/apikey" target="_blank">Key အခမဲ့ယူရန်</a>
     <button id="saveKeys" class="ghost">သိမ်းမယ်</button>
