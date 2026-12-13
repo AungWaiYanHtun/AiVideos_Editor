@@ -165,11 +165,12 @@ async function synth({ text, voice, rate, pitch, volume }) {
   if (!ws) throw new Error("Edge websocket failed: " + resp.status);
   ws.accept();
 
-  const chunks = [];
+  const chunks = []; const dbg = [];
   const done = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Edge timeout")), 25000);
     ws.addEventListener("message", (ev) => {
       if (typeof ev.data === "string") {
+        const pm = ev.data.match(/Path:([\w.]+)/); dbg.push(pm ? pm[1] : ev.data.slice(0, 60));
         if (ev.data.includes("Path:turn.end")) { clearTimeout(timer); resolve(); }
       } else {
         const buf = new Uint8Array(ev.data);
@@ -179,7 +180,7 @@ async function synth({ text, voice, rate, pitch, volume }) {
         if (head.includes("Path:audio")) chunks.push(buf.subarray(2 + hl));
       }
     });
-    ws.addEventListener("close", () => { clearTimeout(timer); resolve(); });
+    ws.addEventListener("close", (e) => { dbg.push(`close ${e.code} ${e.reason || ""}`); clearTimeout(timer); resolve(); });
     ws.addEventListener("error", (e) => { clearTimeout(timer); reject(new Error("Edge ws error")); });
   });
 
@@ -190,9 +191,25 @@ async function synth({ text, voice, rate, pitch, volume }) {
   await done;
   try { ws.close(); } catch (e) {}
   const total = chunks.reduce((a, c) => a + c.length, 0);
-  if (!total) throw new Error("No audio from Edge");
+  if (!total) throw new Error("No audio from Edge [" + dbg.join(", ") + "] http " + resp.status);
   const out = new Uint8Array(total); let o = 0;
   for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
+}
+
+// Edge မရရင် Google Translate အသံ (မြန်မာ) နဲ့ အစားထိုး – ခံစားချက်မပါ၊ အသံတစ်မျိုးတည်း
+async function gtts(text) {
+  const parts = []; let cur = "";
+  for (const w of String(text).split(/(\s+)/)) { if ((cur + w).length > 180 && cur.trim()) { parts.push(cur.trim()); cur = w; } else cur += w; }
+  if (cur.trim()) parts.push(cur.trim());
+  const bufs = [];
+  for (const p of parts) {
+    const r = await fetch("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=my&q=" + encodeURIComponent(p), { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!r.ok) throw new Error("google tts " + r.status);
+    bufs.push(new Uint8Array(await r.arrayBuffer()));
+  }
+  const out = new Uint8Array(bufs.reduce((a, b) => a + b.length, 0)); let o = 0;
+  for (const b of bufs) { out.set(b, o); o += b.length; }
   return out;
 }
 
@@ -221,8 +238,11 @@ export default {
       try {
         const body = await req.json();
         if (!body.text || String(body.text).length > 3000) return new Response("bad text", { status: 400, headers: CORS });
-        const mp3 = await synth(body);
-        return new Response(mp3, { headers: { ...CORS, "Content-Type": "audio/mpeg" } });
+        let mp3, eng = "edge", why = "";
+        try { mp3 = await synth(body); } catch (e) { why = String(e.message || e); }
+        if (!mp3 && body.fallback !== false) { mp3 = await gtts(body.text); eng = "google"; }
+        if (!mp3) throw new Error(why);
+        return new Response(mp3, { headers: { ...CORS, "Content-Type": "audio/mpeg", "X-Engine": eng, "X-Edge-Error": encodeURIComponent(why.slice(0, 200)), "Access-Control-Expose-Headers": "X-Engine, X-Edge-Error" } });
       } catch (e) {
         return new Response(String(e.message || e), { status: 502, headers: CORS });
       }

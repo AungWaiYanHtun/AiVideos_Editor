@@ -401,7 +401,7 @@ async function tts(seg) {
     catch (er) {
       if (er.net) throw er;
       log("↪️ ဒီစာကြောင်း Gemini မရ – Edge အသံနဲ့ အစားထိုး");
-      try { r = await edgeTts(seg); } catch (e2) { log("❌ " + e2.message.slice(0, 200)); throw er; }
+      try { r = await edgeTts(seg); } catch (e2) { log("⏸️ Gemini limit ပြည့်လို့ ရပ်ထားတယ် – ရပြီးသားအသံတွေ သိမ်းထားတယ်။ Key အသစ်ထည့် (သို့) 2:30 PM နောက်မှ 🚀 ပြန်နှိပ်ရင် ကျန်တာပဲ ဆက်လုပ်မယ်"); throw er; }
     }
   }
   ttsCache.set(k, r); idb.set("t:" + k, r);
@@ -413,6 +413,7 @@ async function mp3Duration(u8) {
   const buf = await actx.decodeAudioData(u8.slice().buffer);
   return buf.duration;
 }
+let edgeWarned = false;
 async function edgeTts(seg) {
   const base = $("edgeUrl").value.trim().replace(/\/+$/, "");
   if (!base) throw new Error("Edge Worker URL အရင်ထည့်ပါ (Key အကွက်အောက်မှာ)");
@@ -433,11 +434,12 @@ async function edgeTts(seg) {
     try {
       const r = await fetch(base + "/tts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: t, voice, rate: sgn(rate) + "%", pitch: sgn(pitch) + "Hz", volume: sgn(vol) + "%" }),
+        body: JSON.stringify({ text: t, voice, rate: sgn(rate) + "%", pitch: sgn(pitch) + "Hz", volume: sgn(vol) + "%", fallback: false }), // Google အသံ မသုံး
       });
       if (!r.ok) throw new Error(await r.text());
+      if (r.headers.get("X-Engine") === "google" && !edgeWarned) { edgeWarned = true; log("⚠️ Edge မရ (" + decodeURIComponent(r.headers.get("X-Edge-Error") || "") + ") – Google အသံနဲ့ ဆက်လုပ်နေတယ်"); }
       const mp3 = new Uint8Array(await r.arrayBuffer());
-      return { wav: mp3, dur: await mp3Duration(mp3), ext: "mp3" };
+      return { wav: mp3, dur: await mp3Duration(mp3), ext: "mp3", g: r.headers.get("X-Engine") === "google" };
     } catch (e) { lastErr = e.message; await sleep(1500); }
   }
   throw new Error("Edge အသံ မရဘူး: " + lastErr);
@@ -625,7 +627,7 @@ async function build(withVoice) {
   const af = []; let alabel = null;
   if (withVoice) {
     const mix = [];
-    const ov = (+$("origVol").value) / 100;
+    const ov = $("muteOrig").checked ? 0 : (+$("origVol").value || 10) / 100;
     if (audioIn && ov > 0) { af.push(`[0:a]aresample=24000,aformat=channel_layouts=mono,volume=${ov}[base]`); }
     else { af.push(`anullsrc=r=24000:cl=mono,atrim=0:${duration.toFixed(2)}[base]`); }
     mix.push("[base]");
@@ -634,16 +636,30 @@ async function build(withVoice) {
       const s = segs[i]; if (!s.tr.trim()) continue;
       log(`🔊 အသံ ${i + 1}/${segs.length} ...`);
       prog((i / segs.length) * 60);
-      const { wav, dur, ext } = await tts(s);
+      const { wav, dur, ext, g: isG } = await tts(s);
       await ff.writeFile(`v${i}.${ext}`, wav);
       args.push("-i", `v${i}.${ext}`);
       const next = segs[i + 1];
       const st = Math.max(s.start, tEnd); // အရင်စကား မဆုံးခင် မထပ်ပြော
       const slot = Math.max(0.5, (next ? next.start : duration) - st);
-      let tempo = dur > slot ? Math.min(1.5, dur / slot) : 1;
+      // Google အသံ (မိန်းမအသံ တစ်မျိုးတည်း) ဆိုရင် ဇာတ်ကောင်အလိုက် pitch ပြောင်း၊ ခံစားချက်အလိုက် အကျယ်/အမြန်
+      let f = 1, vol = 1.6, emoT = 1;
+      if (isG) {
+        const sp = MODE === "recap" ? null : speakerMap()[s.spk || s.g];
+        const k = sp ? sp.k : 0;
+        f = s.g === "f" ? [1, 1.07, 0.95, 1.12][k % 4] : [0.78, 0.72, 0.84, 0.69][k % 4];
+        f *= { child: 1.15, young: 1.03, adult: 1, old: 0.94 }[s.age] || 1;
+        if ($("followEmo").checked) {
+          vol = { shout: 2.4, angry: 2.2, scared: 1.9, laugh: 1.9, happy: 1.8, cry: 1.4, sad: 1.3, whisper: 1.0 }[s.emo] || 1.6;
+          emoT = { shout: 1.1, angry: 1.08, scared: 1.12, happy: 1.05, laugh: 1.05, cry: 0.92, sad: 0.9, whisper: 0.93 }[s.emo] || 1;
+        }
+      }
+      let tempo = Math.min(1.6, Math.max(dur * emoT > slot ? (dur * emoT) / slot : emoT, 0.85));
+      tempo = dur / tempo > slot ? Math.min(1.6, dur / slot) : tempo;
       tEnd = st + dur / tempo + 0.1;
       const ms = Math.round(st * 1000);
-      af.push(`[${idx}:a]aresample=24000,aformat=channel_layouts=mono,atempo=${tempo.toFixed(3)},volume=1.6,adelay=${ms}|${ms},apad[a${i}]`);
+      const shift = f !== 1 ? `asetrate=${Math.round(24000 * f)},aresample=24000,atempo=${(1 / f).toFixed(3)},` : "";
+      af.push(`[${idx}:a]aresample=24000,aformat=channel_layouts=mono,${shift}atempo=${tempo.toFixed(3)},volume=${vol},adelay=${ms}|${ms},apad[a${i}]`);
       mix.push(`[a${i}]`); idx++;
       if ($("engine").value !== "edge") await sleep(400);
     }
