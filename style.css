@@ -1,0 +1,38 @@
+*{box-sizing:border-box}
+body{margin:0;background:#0d1020;color:#e8eaf6;font-family:"Noto Sans Myanmar",system-ui,sans-serif;line-height:1.7}
+header{padding:20px 16px 8px;text-align:center}
+header h1{margin:0;font-size:28px;background:linear-gradient(90deg,#a78bfa,#38bdf8);-webkit-background-clip:text;color:transparent}
+header p{margin:4px 0 0;color:#9aa3c7;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:8px 12px 40px}
+.card{background:#161a33;border:1px solid #262b52;border-radius:16px;padding:14px;margin:12px 0}
+h2{font-size:18px;margin:0 0 10px}
+label{display:block;margin:8px 0;font-size:14px;color:#c8cdea}
+input,select,textarea{width:100%;background:#0d1020;color:#fff;border:1px solid #333a6b;border-radius:10px;padding:9px;font:inherit;font-size:15px}
+input[type=range]{width:70%;display:inline-block;padding:0}
+input[type=checkbox]{width:auto;margin-right:6px}
+.chk{display:flex;align-items:center}
+button{background:#7c3aed;color:#fff;border:0;border-radius:12px;padding:11px 14px;font:inherit;font-size:15px;margin:6px 0;width:100%;cursor:pointer}
+button.alt{background:#0891b2}
+button.ghost{background:#262b52}
+button:disabled{opacity:.5}
+.btns{display:grid;gap:4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row button{width:auto}
+.small{font-size:13px;color:#9aa3c7}
+a{color:#38bdf8}
+video,audio{width:100%;margin-top:8px;border-radius:10px;display:none}
+video.show,audio.show{display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{border:1px solid #2b3160;border-radius:12px;padding:8px;margin:8px 0;background:#11152b}
+.seg .top{display:flex;gap:6px;align-items:center;font-size:13px;color:#9aa3c7}
+.seg .top input{width:72px;padding:4px}
+.seg .top select{width:auto;padding:4px}
+.seg .orig{font-size:13px;color:#8b93bb;margin:4px 0}
+.seg textarea{min-height:52px}
+.seg .del{width:auto;background:#3b1d3a;padding:3px 9px;margin:0 0 0 auto;font-size:13px}
+#progress{height:8px;background:#262b52;border-radius:8px;overflow:hidden;margin-top:8px}
+#bar{height:100%;width:0;background:linear-gradient(90deg,#7c3aed,#06b6d4);transition:width .3s}
+#log{white-space:pre-wrap;font-size:12px;color:#9aa3c7;max-height:180px;overflow:auto;margin:8px 0 0}
+#dl{display:block;text-align:center;background:#16a34a;color:#fff;padding:12px;border-radius:12px;margin-top:8px;text-decoration:none}
+.hidden{display:none!important}
+.foot{font-size:12px;color:#6f78a3;text-align:center}

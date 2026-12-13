@@ -1,0 +1,395 @@
+import { FFmpeg } from "./ff-index.js";
+import { fetchFile, toBlobURL } from "./fu-index.js";
+
+const $ = (id) => document.getElementById(id);
+const CORE = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm";
+const MALE = ["Puck", "Charon", "Fenrir", "Orus", "Enceladus", "Umbriel", "Algenib", "Rasalgethi", "Iapetus", "Alnilam", "Schedar", "Achird", "Zubenelgenubi", "Sadachbia", "Sadaltager", "Algieba"];
+const FEMALE = ["Kore", "Aoede", "Leda", "Zephyr", "Autonoe", "Callirrhoe", "Despina", "Erinome", "Laomedeia", "Achernar", "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat"];
+
+let ffmpeg = null;
+let file = null;
+let duration = 0, vW = 0, vH = 0;
+let segs = []; // {start,end,orig,tr,g}
+let keyIdx = 0;
+let busy = false;
+
+// ---------- setup ----------
+$("keys").value = localStorage.getItem("dm_keys") || "";
+$("textModel").value = localStorage.getItem("dm_tm") || $("textModel").value;
+$("ttsModel").value = localStorage.getItem("dm_ttm") || $("ttsModel").value;
+for (const [sel, list, def] of [["maleVoice", MALE, "Puck"], ["femaleVoice", FEMALE, "Kore"]]) {
+  list.forEach((v) => $(sel).add(new Option(v, v)));
+  $(sel).value = localStorage.getItem("dm_" + sel) || def;
+  $(sel).onchange = () => localStorage.setItem("dm_" + sel, $(sel).value);
+}
+$("saveKeys").onclick = () => {
+  localStorage.setItem("dm_keys", $("keys").value.trim());
+  localStorage.setItem("dm_tm", $("textModel").value.trim());
+  localStorage.setItem("dm_ttm", $("ttsModel").value.trim());
+  log("✅ Key သိမ်းပြီး (" + keys().length + " ခု)");
+};
+$("edgeUrl").value = localStorage.getItem("dm_edge") || "";
+$("edgeUrl").onchange = () => localStorage.setItem("dm_edge", $("edgeUrl").value.trim());
+$("engine").value = localStorage.getItem("dm_engine") || "gemini";
+const engineUI = () => {
+  const e = $("engine").value === "edge";
+  $("edgeBox").classList.toggle("hidden", !e);
+  $("gemBox").classList.toggle("hidden", e);
+  $("styleBox").classList.toggle("hidden", e);
+  localStorage.setItem("dm_engine", $("engine").value);
+};
+$("engine").onchange = engineUI; engineUI();
+const sgn = (n) => (n >= 0 ? "+" : "") + n;
+$("edgeRate").oninput = () => ($("edgeRateV").textContent = sgn(+$("edgeRate").value) + "%");
+$("edgePitch").oninput = () => ($("edgePitchV").textContent = sgn(+$("edgePitch").value) + "Hz");
+$("origVol").oninput = () => ($("origVolV").textContent = $("origVol").value + "%");
+
+function keys() { return $("keys").value.split(/\s+/).map((s) => s.trim()).filter(Boolean); }
+function log(m) { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; }
+function prog(p) { $("bar").style.width = Math.max(0, Math.min(100, p)) + "%"; }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- video ----------
+$("file").onchange = () => {
+  file = $("file").files[0];
+  if (!file) return;
+  const v = $("preview");
+  v.src = URL.createObjectURL(file);
+  v.classList.add("show");
+  v.onloadedmetadata = () => {
+    duration = v.duration; vW = v.videoWidth; vH = v.videoHeight;
+    $("vinfo").textContent = `${fmt(duration)} · ${vW}x${vH} · ${(file.size / 1e6).toFixed(1)} MB`;
+    if (file.size > 150e6) $("vinfo").textContent += " ⚠️ ဖိုင်ကြီးလွန်းရင် ဖုန်းမှာ မနိုင်နိုင်ပါ";
+  };
+  segs = []; renderSegs();
+};
+
+async function getFF() {
+  if (ffmpeg) return ffmpeg;
+  log("⏳ Video engine ဖွင့်နေတယ် (ပထမဆုံးအကြိမ် ~30MB download)...");
+  ffmpeg = new FFmpeg();
+  ffmpeg.on("progress", ({ progress }) => { if (progress > 0 && progress <= 1) prog(progress * 100); });
+  await ffmpeg.load({
+    coreURL: await toBlobURL(`${CORE}/ffmpeg-core.js`, "text/javascript"),
+    wasmURL: await toBlobURL(`${CORE}/ffmpeg-core.wasm`, "application/wasm"),
+  });
+  log("✅ Engine အဆင်သင့်");
+  return ffmpeg;
+}
+
+let inputWritten = null;
+async function writeInput(ff) {
+  if (inputWritten === file) return;
+  await ff.writeFile("in.mp4", await fetchFile(file));
+  inputWritten = file;
+}
+
+async function hasAudio(ff) {
+  let out = "";
+  const h = ({ message }) => (out += message + "\n");
+  ff.on("log", h);
+  try { await ff.exec(["-hide_banner", "-i", "in.mp4"]); } catch (e) {}
+  ff.off("log", h);
+  return /Stream #.*Audio:/.test(out);
+}
+
+// ---------- Gemini ----------
+async function gemini(model, body) {
+  const ks = keys();
+  if (!ks.length) throw new Error("Gemini API key အရင်ထည့်ပါ");
+  let lastErr = "";
+  for (let attempt = 0; attempt < ks.length * 3; attempt++) {
+    const key = ks[keyIdx % ks.length];
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (r.ok) return r.json();
+    const t = await r.text();
+    lastErr = `${r.status}: ${t.slice(0, 200)}`;
+    if (r.status === 429 || r.status >= 500 || r.status === 403) {
+      keyIdx++;
+      const wait = (keyIdx % ks.length === 0) ? 20000 : 1500;
+      log(`⚠️ Key limit/error (${r.status}) – နောက် key / ${wait / 1000}s စောင့်...`);
+      await sleep(wait);
+      continue;
+    }
+    throw new Error(lastErr);
+  }
+  throw new Error("Key အားလုံး limit ပြည့်နေတယ် – " + lastErr);
+}
+
+function b64(u8) {
+  let s = ""; const c = 0x8000;
+  for (let i = 0; i < u8.length; i += c) s += String.fromCharCode.apply(null, u8.subarray(i, i + c));
+  return btoa(s);
+}
+function unb64(s) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
+$("btnTranscribe").onclick = () => run(async () => {
+  if (!file) throw new Error("Video အရင်ရွေးပါ");
+  const ff = await getFF();
+  await writeInput(ff);
+  const lang = $("lang").value;
+  let part;
+  if ($("source").value === "screen") {
+    log("🎞️ Video ကို သေးအောင်လုပ်နေတယ်...");
+    await ff.exec(["-i", "in.mp4", "-an", "-vf", "fps=2,scale=-2:360", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "34", "low.mp4"]);
+    const d = await ff.readFile("low.mp4");
+    if (d.length > 18e6) throw new Error("Video ရှည်လွန်းတယ်၊ တိုအောင်ဖြတ်ပြီးမှ စမ်းပါ");
+    part = { inline_data: { mime_type: "video/mp4", data: b64(d) } };
+  } else {
+    if (!(await hasAudio(ff))) throw new Error("ဒီ video မှာ အသံမပါဘူး – 'Video ပေါ်က စာတန်း' ကိုရွေးပါ");
+    log("🎧 အသံထုတ်နေတယ်...");
+    await ff.exec(["-i", "in.mp4", "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", "a.mp3"]);
+    const d = await ff.readFile("a.mp3");
+    part = { inline_data: { mime_type: "audio/mp3", data: b64(d) } };
+  }
+  prog(30);
+  log("🤖 Gemini စာထုတ် + ဘာသာပြန်နေတယ်...");
+  const src = $("source").value === "screen" ? "the burned-in on-screen subtitles/captions (ignore logos and watermarks)" : "the spoken dialogue";
+  const prompt = `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
+Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure)}.
+Keep segments 1-8 seconds, in order, not overlapping. The translation must be short enough to be spoken within its time slot.`;
+  const res = await gemini($("textModel").value.trim(), {
+    contents: [{ parts: [part, { text: prompt }] }],
+    generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+  });
+  const txt = res.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  let arr;
+  try { arr = JSON.parse(txt.replace(/^```json|```$/g, "").trim()); } catch (e) { throw new Error("AI အဖြေ မဖတ်နိုင်ဘူး၊ ထပ်စမ်းပါ"); }
+  segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: s.g === "f" ? "f" : "m" }));
+  segs.sort((a, b) => a.start - b.start);
+  renderSegs();
+  prog(100);
+  log(`✅ စာကြောင်း ${segs.length} ကြောင်းရပြီ။ လိုရင် ပြင်ပါ။`);
+});
+
+$("btnPaste").onclick = () => {
+  const lines = $("paste").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  if (!lines.length) return;
+  if (segs.length) {
+    lines.forEach((l, i) => { if (segs[i]) segs[i].tr = l; else segs.push({ start: segs[segs.length - 1].end, end: segs[segs.length - 1].end + 3, orig: "", tr: l, g: "m" }); });
+    if (lines.length < segs.length) log(`⚠️ စာ ${lines.length} ကြောင်း၊ အချိန် ${segs.length} ပိုင်း – ကျန်တာ မူလအတိုင်းထားတယ်`);
+  } else {
+    const d = duration || lines.length * 4;
+    const step = d / lines.length;
+    segs = lines.map((l, i) => ({ start: +(i * step).toFixed(2), end: +((i + 1) * step - 0.1).toFixed(2), orig: "", tr: l, g: "m" }));
+  }
+  renderSegs();
+  log(`✅ စာ ${lines.length} ကြောင်း ထည့်ပြီး`);
+};
+
+function renderSegs() {
+  const box = $("segs"); box.innerHTML = "";
+  segs.forEach((s, i) => {
+    const d = document.createElement("div"); d.className = "seg";
+    d.innerHTML = `<div class="top">#${i + 1}
+      <input type="number" step="0.1" value="${s.start}" data-k="start"> →
+      <input type="number" step="0.1" value="${s.end}" data-k="end">
+      <select data-k="g"><option value="m">♂</option><option value="f">♀</option></select>
+      <button class="del">✕</button></div>
+      ${s.orig ? `<div class="orig"></div>` : ""}
+      <textarea data-k="tr"></textarea>`;
+    if (s.orig) d.querySelector(".orig").textContent = s.orig;
+    d.querySelector("textarea").value = s.tr;
+    d.querySelector("select").value = s.g;
+    d.querySelectorAll("[data-k]").forEach((el) => (el.oninput = el.onchange = () => {
+      const k = el.dataset.k; s[k] = (k === "start" || k === "end") ? parseFloat(el.value) || 0 : el.value;
+    }));
+    d.querySelector(".del").onclick = () => { segs.splice(i, 1); renderSegs(); };
+    box.appendChild(d);
+  });
+}
+
+// ---------- TTS ----------
+async function tts(seg) {
+  return $("engine").value === "edge" ? edgeTts(seg) : geminiTts(seg.tr, voiceFor(seg));
+}
+let actx = null;
+async function mp3Duration(u8) {
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await actx.decodeAudioData(u8.slice().buffer);
+  return buf.duration;
+}
+async function edgeTts(seg) {
+  const base = $("edgeUrl").value.trim().replace(/\/+$/, "");
+  if (!base) throw new Error("Edge Worker URL အရင်ထည့်ပါ (Key အကွက်အောက်မှာ)");
+  const t = seg.tr;
+  let rate = +$("edgeRate").value, pitch = +$("edgePitch").value, vol = 0;
+  if (/[!！]/.test(t)) { pitch += 6; vol = 30; rate += 8; }
+  if (/(\.\.\.|…)/.test(t)) { rate -= 12; pitch -= 3; }
+  if (/[?？]/.test(t)) { pitch += 3; }
+  const voice = seg.g === "f" ? $("edgeFemale").value : $("edgeMale").value;
+  let lastErr = "";
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(base + "/tts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: t, voice, rate: sgn(rate) + "%", pitch: sgn(pitch) + "Hz", volume: sgn(vol) + "%" }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      const mp3 = new Uint8Array(await r.arrayBuffer());
+      return { wav: mp3, dur: await mp3Duration(mp3), ext: "mp3" };
+    } catch (e) { lastErr = e.message; await sleep(1500); }
+  }
+  throw new Error("Edge အသံ မရဘူး: " + lastErr);
+}
+async function geminiTts(text, voice) {
+  const res = await gemini($("ttsModel").value.trim(), {
+    contents: [{ parts: [{ text: `Say this ${$("style").value}: ${text}` }] }],
+    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+  });
+  const p = res.candidates?.[0]?.content?.parts?.find((x) => x.inlineData || x.inline_data);
+  const id = p && (p.inlineData || p.inline_data);
+  if (!id) throw new Error("အသံ မထွက်ဘူး (model က ဒီဘာသာ မရနိုင်)");
+  const pcm = unb64(id.data);
+  const rate = parseInt((id.mimeType || id.mime_type || "").match(/rate=(\d+)/)?.[1] || "24000");
+  return { wav: wavFromPcm(pcm, rate), dur: pcm.length / 2 / rate, ext: "wav" };
+}
+function wavFromPcm(pcm, rate) {
+  const h = new ArrayBuffer(44), v = new DataView(h);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, "data"); v.setUint32(40, pcm.length, true);
+  const out = new Uint8Array(44 + pcm.length); out.set(new Uint8Array(h), 0); out.set(pcm, 44); return out;
+}
+const voiceFor = (s) => (s.g === "f" ? $("femaleVoice").value : $("maleVoice").value);
+
+$("btnTest").onclick = () => run(async () => {
+  if (!segs.length) throw new Error("စာကြောင်း အရင်ထုတ်ပါ");
+  log("🔊 အသံစမ်းနေတယ်...");
+  const { wav, ext } = await tts(segs[0]);
+  const a = $("testAudio"); a.src = URL.createObjectURL(new Blob([wav], { type: ext === "mp3" ? "audio/mpeg" : "audio/wav" })); a.classList.add("show"); a.play();
+  log("✅ ရပြီ");
+});
+
+// ---------- subtitles ----------
+function srt() {
+  const t = (x) => { const ms = Math.round(x * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`; };
+  return segs.map((s, i) => `${i + 1}\n${t(s.start)} --> ${t(s.end)}\n${s.tr}\n`).join("\n");
+}
+$("btnSrt").onclick = () => {
+  if (!segs.length) return log("⚠️ စာကြောင်း မရှိသေးဘူး");
+  const url = URL.createObjectURL(new Blob([srt()], { type: "text/plain" }));
+  const a = $("dl"); a.href = url; a.download = "subtitles.srt"; a.classList.remove("hidden"); a.textContent = "⬇️ SRT Download";
+};
+
+function splitWords(text) {
+  if (window.Intl && Intl.Segmenter) {
+    try { return [...new Intl.Segmenter("my", { granularity: "word" }).segment(text)].map((x) => x.segment); } catch (e) {}
+  }
+  return text.split(/(\s+)/);
+}
+async function subPng(text, W) {
+  await document.fonts.load(`700 20px "Noto Sans Myanmar"`).catch(() => {});
+  const fs = Math.max(18, Math.round(W * 0.048));
+  const c = document.createElement("canvas"); const x = c.getContext("2d");
+  const font = `700 ${fs}px "Noto Sans Myanmar", sans-serif`;
+  x.font = font;
+  const maxW = W * 0.9; const lines = []; let cur = "";
+  for (const w of splitWords(text)) {
+    if (x.measureText(cur + w).width > maxW && cur.trim()) { lines.push(cur.trim()); cur = w.trimStart(); } else cur += w;
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  const lh = Math.round(fs * 1.6), pad = Math.round(fs * 0.35);
+  const tw = Math.min(W, Math.ceil(Math.max(...lines.map((l) => x.measureText(l).width)) + pad * 2));
+  c.width = tw + (tw % 2); c.height = lines.length * lh + pad * 2; c.height += c.height % 2;
+  const y = c.getContext("2d"); y.font = font; y.textAlign = "center"; y.textBaseline = "middle";
+  y.fillStyle = "rgba(0,0,0,0.55)"; y.beginPath(); y.roundRect ? y.roundRect(0, 0, c.width, c.height, fs * 0.3) : y.rect(0, 0, c.width, c.height); y.fill();
+  y.lineWidth = Math.max(3, fs * 0.12); y.strokeStyle = "#000"; y.fillStyle = "#fff"; y.lineJoin = "round";
+  lines.forEach((l, i) => { const ty = pad + lh * i + lh / 2; y.strokeText(l, c.width / 2, ty); y.fillText(l, c.width / 2, ty); });
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  return { data: new Uint8Array(await blob.arrayBuffer()), h: c.height };
+}
+
+// ---------- build ----------
+async function build(withVoice) {
+  if (!file) throw new Error("Video အရင်ရွေးပါ");
+  if (!segs.length) throw new Error("စာကြောင်း အရင်ထုတ်ပါ (AI သို့ ကူးထည့်)");
+  const ff = await getFF();
+  await writeInput(ff);
+  const audioIn = await hasAudio(ff);
+  const args = ["-i", "in.mp4"];
+  let idx = 1;
+  const vf = []; let vlabel = "[0:v]";
+  if ($("mirror").checked) { vf.push(`[0:v]hflip[vm]`); vlabel = "[vm]"; }
+
+  // blur band
+  if ($("blurOn").checked) {
+    const by = Math.max(0, Math.min(95, +$("blurY").value || 78)) / 100;
+    const bh = Math.max(3, Math.min(60, +$("blurH").value || 16)) / 100;
+    vf.push(`${vlabel}split[vb0][vb1]`, `[vb1]crop=iw:ih*${bh}:0:ih*${by},boxblur=20:3[vbb]`, `[vb0][vbb]overlay=0:H*${by}[vblur]`);
+    vlabel = "[vblur]";
+  }
+  // subtitles
+  if ($("subOn").checked) {
+    log("💬 စာတန်းပုံတွေ ဆွဲနေတယ်...");
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i]; if (!s.tr.trim()) continue;
+      const p = await subPng(s.tr, vW || 720);
+      await ff.writeFile(`s${i}.png`, p.data);
+      args.push("-i", `s${i}.png`);
+      const yexpr = $("subPos").value === "top" ? `H*0.05` : `H-h-H*0.05`;
+      const out = `[vs${i}]`;
+      vf.push(`${vlabel}[${idx}:v]overlay=(W-w)/2:${yexpr}:enable='between(t,${s.start.toFixed(2)},${s.end.toFixed(2)})'${out}`);
+      vlabel = out; idx++;
+    }
+  }
+  if ($("small720").checked && vH > 720) { vf.push(`${vlabel}scale=-2:720[vsc]`); vlabel = "[vsc]"; }
+  if (vlabel === "[0:v]") { vf.push(`[0:v]null[vout]`); } else { vf.push(`${vlabel}null[vout]`); }
+
+  // audio
+  const af = []; let alabel = null;
+  if (withVoice) {
+    const mix = [];
+    const ov = (+$("origVol").value) / 100;
+    if (audioIn && ov > 0) { af.push(`[0:a]aresample=24000,aformat=channel_layouts=mono,volume=${ov}[base]`); }
+    else { af.push(`anullsrc=r=24000:cl=mono,atrim=0:${duration.toFixed(2)}[base]`); }
+    mix.push("[base]");
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i]; if (!s.tr.trim()) continue;
+      log(`🔊 အသံ ${i + 1}/${segs.length} ...`);
+      prog((i / segs.length) * 60);
+      const { wav, dur, ext } = await tts(s);
+      await ff.writeFile(`v${i}.${ext}`, wav);
+      args.push("-i", `v${i}.${ext}`);
+      const next = segs[i + 1];
+      const slot = Math.max(0.5, (next ? next.start : duration) - s.start);
+      let tempo = dur > slot ? Math.min(1.8, dur / slot) : 1;
+      const ms = Math.round(s.start * 1000);
+      af.push(`[${idx}:a]aresample=24000,aformat=channel_layouts=mono,atempo=${tempo.toFixed(3)},volume=1.6,adelay=${ms}|${ms},apad[a${i}]`);
+      mix.push(`[a${i}]`); idx++;
+      if ($("engine").value !== "edge") await sleep(400);
+    }
+    af.push(`${mix.join("")}amix=inputs=${mix.length}:duration=first:dropout_transition=0,volume=${mix.length},alimiter=limit=0.95[aout]`);
+    alabel = "[aout]";
+  }
+
+  const fc = [...vf, ...af].join(";");
+  args.push("-filter_complex", fc, "-map", "[vout]");
+  if (alabel) args.push("-map", alabel, "-c:a", "aac", "-b:a", "128k");
+  else if (audioIn) args.push("-map", "0:a", "-c:a", "copy");
+  args.push("-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", duration.toFixed(2), "out.mp4");
+  log("🎬 Video ပေါင်းနေတယ် (ဖုန်းမှာ မိနစ်အနည်းငယ်ကြာနိုင်)...");
+  prog(65);
+  const rc = await ff.exec(args);
+  if (rc !== 0) throw new Error("Video ပေါင်းတာ မအောင်မြင်ဘူး (code " + rc + ")");
+  const data = await ff.readFile("out.mp4");
+  const url = URL.createObjectURL(new Blob([data.buffer], { type: "video/mp4" }));
+  const r = $("result"); r.src = url; r.classList.add("show");
+  const a = $("dl"); a.href = url; a.download = (withVoice ? "dubbed_" : "subbed_") + (file.name.replace(/\.\w+$/, "")) + ".mp4"; a.classList.remove("hidden"); a.textContent = "⬇️ Video Download";
+  prog(100);
+  log("✅ ပြီးပါပြီ!");
+}
+$("btnDub").onclick = () => run(() => build(true));
+$("btnSubVid").onclick = () => run(() => { if (!$("subOn").checked) $("subOn").checked = true; return build(false); });
+
+async function run(fn) {
+  if (busy) return log("⏳ လုပ်နေတုန်းပါ၊ ခဏစောင့်ပါ");
+  busy = true; document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try { await fn(); } catch (e) { console.error(e); log("❌ " + (e.message || e)); }
+  finally { busy = false; document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+}
+function fmt(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }

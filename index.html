@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DubMyan – AI Video ဘာသာပြန်</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+</head>
+<body>
+<header><h1>🎙️ DubMyan</h1><p>Video ကို အသံဘာသာပြန် / စာတန်းဘာသာပြန် – အခမဲ့၊ ကိုယ့် Gemini key နဲ့</p></header>
+<main>
+
+<section class="card">
+  <h2>🔑 Gemini API Keys</h2>
+  <textarea id="keys" rows="3" placeholder="တစ်ကြောင်းကို key တစ်ခု။ limit ပြည့်ရင် နောက် key ကို အလိုလိုပြောင်းမယ်"></textarea>
+  <div class="row small">
+    <a href="https://aistudio.google.com/apikey" target="_blank">Key အခမဲ့ယူရန်</a>
+    <button id="saveKeys" class="ghost">သိမ်းမယ်</button>
+  </div>
+  <details><summary>Model settings</summary>
+    <label>စာ model <input id="textModel" value="gemini-2.5-flash"></label>
+    <label>အသံ model <input id="ttsModel" value="gemini-2.5-flash-preview-tts"></label>
+  </details>
+  <label>Edge Worker URL (Edge အသံအတွက်) <input id="edgeUrl" placeholder="https://edge-tts.xxxx.workers.dev"></label>
+</section>
+
+<section class="card">
+  <h2>🎬 1. Video ရွေး</h2>
+  <input type="file" id="file" accept="video/*">
+  <video id="preview" controls playsinline></video>
+  <p id="vinfo" class="small"></p>
+</section>
+
+<section class="card">
+  <h2>📝 2. စာသား</h2>
+  <label>ဘာသာပြန်မယ့်ဘာသာ
+    <select id="lang">
+      <option value="Burmese (Myanmar)">မြန်မာ</option>
+      <option value="English">English</option>
+      <option value="Thai">ไทย</option>
+      <option value="Chinese (Simplified)">中文</option>
+      <option value="Hindi">हिन्दी</option>
+      <option value="Russian">Русский</option>
+      <option value="Korean">한국어</option>
+      <option value="Japanese">日本語</option>
+    </select>
+  </label>
+  <label>ဘာကိုဖတ်မလဲ
+    <select id="source">
+      <option value="audio">ပြောသံ (Audio)</option>
+      <option value="screen">Video ပေါ်က စာတန်း</option>
+    </select>
+  </label>
+  <button id="btnTranscribe">🤖 AI နဲ့ စာထုတ် + ဘာသာပြန်</button>
+  <details>
+    <summary>✍️ ကိုယ့်စာ ကူးထည့်မယ်</summary>
+    <p class="small">တစ်ကြောင်းကို စာတစ်ပိုင်း။ AI စာထုတ်ပြီးသားဆိုရင် အချိန်အတိုင်း အစားထိုးမယ်၊ မထုတ်ရသေးရင် video အရှည်အလိုက် ညီတူခွဲမယ်။</p>
+    <textarea id="paste" rows="6"></textarea>
+    <button id="btnPaste" class="ghost">ထည့်မယ်</button>
+  </details>
+  <div id="segs"></div>
+</section>
+
+<section class="card">
+  <h2>🔊 3. အသံ</h2>
+  <label>အသံ engine
+    <select id="engine">
+      <option value="gemini">✨ Gemini (ခံစားချက်ပါ)</option>
+      <option value="edge">🌐 Edge (Nilar / Thiha – မြန်၊ limit မရှိ)</option>
+    </select>
+  </label>
+  <div id="edgeBox" class="hidden">
+    <div class="grid2">
+      <label>ယောကျ်ား <select id="edgeMale"><option value="my-MM-ThihaNeural">Thiha</option></select></label>
+      <label>မိန်းမ <select id="edgeFemale"><option value="my-MM-NilarNeural">Nilar</option></select></label>
+    </div>
+    <label>အမြန်နှုန်း <input type="range" id="edgeRate" min="-30" max="60" value="10"> <span id="edgeRateV">+10%</span></label>
+    <label>Pitch <input type="range" id="edgePitch" min="-20" max="20" value="0"> <span id="edgePitchV">+0Hz</span></label>
+    <p class="small">"!" ပါတဲ့စာကြောင်းကို အသံကျယ်/မြင့်ပြီး "..." ပါရင် နှေးနှေးလေး ဖတ်မယ်။</p>
+  </div>
+  <div class="grid2" id="gemBox">
+    <label>ယောကျ်ားအသံ <select id="maleVoice"></select></label>
+    <label>မိန်းမအသံ <select id="femaleVoice"></select></label>
+  </div>
+  <label id="styleBox">ပြောပုံ (style)
+    <select id="style">
+      <option value="like a passionate movie dubbing actor, with strong emotion that matches the line: loud when angry or shouting, soft when sad">ဇာတ်ကားအသံသွင်း (ခံစားချက်ပြင်း)</option>
+      <option value="like an engaging movie recap narrator, lively and clear">Recap ပြောသူ</option>
+      <option value="naturally and calmly">ရိုးရိုး</option>
+    </select>
+  </label>
+  <label>မူရင်းအသံ အကျယ် <input type="range" id="origVol" min="0" max="100" value="15"> <span id="origVolV">15%</span></label>
+  <button id="btnTest" class="ghost">▶️ ပထမစာကြောင်း အသံစမ်းနားထောင်</button>
+  <audio id="testAudio" controls></audio>
+</section>
+
+<section class="card">
+  <h2>✨ 4. Effects</h2>
+  <label class="chk"><input type="checkbox" id="subOn" checked> စာတန်းထိုးမယ်</label>
+  <label>စာတန်းနေရာ <select id="subPos"><option value="bottom">အောက်</option><option value="top">အပေါ်</option></select></label>
+  <label class="chk"><input type="checkbox" id="blurOn"> မူရင်းစာတန်းကို Blur ဖုံးမယ်</label>
+  <div class="grid2">
+    <label>Blur နေရာ (အပေါ်ကနေ %) <input type="number" id="blurY" value="78" min="0" max="95"></label>
+    <label>Blur အမြင့် % <input type="number" id="blurH" value="16" min="3" max="60"></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="mirror"> Mirror (ဘယ်ညာလှန်)</label>
+  <label class="chk"><input type="checkbox" id="small720" checked> 720p အထိ ချုံ့မယ် (မြန်တယ်)</label>
+</section>
+
+<section class="card">
+  <h2>🚀 5. ထုတ်မယ်</h2>
+  <div class="btns">
+    <button id="btnDub">🎙️ အသံဘာသာပြန် Video</button>
+    <button id="btnSubVid" class="alt">💬 စာတန်းပဲ Video</button>
+    <button id="btnSrt" class="ghost">📄 SRT ဖိုင်</button>
+  </div>
+  <div id="progress"><div id="bar"></div></div>
+  <pre id="log"></pre>
+  <video id="result" controls playsinline></video>
+  <a id="dl" class="hidden" download>⬇️ Download</a>
+</section>
+
+<p class="foot">ကိုယ့်မှာ မူပိုင်ခွင့်ရှိတဲ့ video တွေကိုပဲ သုံးပါ။ အားလုံး ဖုန်း browser ထဲမှာပဲ လုပ်တာမို့ video ရှည်ရင် ကြာနိုင်ပါတယ်။</p>
+</main>
+<script type="module" src="app.js"></script>
+<button id="installBtn" class="hidden" style="position:fixed;right:14px;bottom:14px;z-index:99">📲 App အဖြစ်ထည့်မယ်</button>
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+let dp; const ib = document.getElementById("installBtn");
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); dp = e; ib.classList.remove("hidden"); });
+ib.onclick = async () => { if (!dp) return; dp.prompt(); await dp.userChoice; dp = null; ib.classList.add("hidden"); };
+</script>
+</body>
+</html>
