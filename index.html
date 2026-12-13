@@ -13,10 +13,36 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body>
-<header><h1>🎙️ DubMyan</h1><p>Video ကို အသံဘာသာပြန် / စာတန်းဘာသာပြန် – အခမဲ့၊ ကိုယ့် Gemini key နဲ့</p></header>
+<div class="topbar">
+  <button id="menuBtn" class="iconbtn" aria-label="Menu">☰</button>
+  <span class="brand">🎙️ DubMyan</span>
+  <span id="pageTitle" class="ptitle"></span>
+</div>
+<div id="shade" class="hidden"></div>
+<nav id="drawer">
+  <div class="dhead">🎙️ DubMyan</div>
+  <a href="#home">🏠 ပင်မစာမျက်နှာ</a>
+  <a href="#dub">🎙️ AI အသံဘာသာပြန် (Dubbing)</a>
+  <a href="#recap">🎬 Movie Recap</a>
+  <a href="#sub">💬 စာတန်းထိုး (Subtitle)</a>
+  <a href="#tts">🗣️ စာ → အသံ (Text to Speech)</a>
+  <a href="#settings">⚙️ Settings / API Keys</a>
+</nav>
 <main>
 
-<section class="card">
+<section class="card" data-p="home">
+  <h2>မင်္ဂလာပါ 👋</h2>
+  <p class="small">ကိုယ့် Gemini key နဲ့ အခမဲ့သုံးလို့ရတဲ့ AI video tools။ အားလုံး ဖုန်းထဲမှာပဲ လုပ်တယ်။</p>
+  <div class="tiles">
+    <a class="tile" href="#dub"><b>🎙️</b>အသံဘာသာပြန်<small>Video ကို မြန်မာလို ပြန်အသံသွင်း</small></a>
+    <a class="tile" href="#recap"><b>🎬</b>Movie Recap<small>ဇာတ်လမ်းအကျဉ်း ပြောပြ video</small></a>
+    <a class="tile" href="#sub"><b>💬</b>စာတန်းထိုး<small>မြန်မာစာတန်း / SRT</small></a>
+    <a class="tile" href="#tts"><b>🗣️</b>စာ → အသံ<small>စာရိုက်ရင် အသံဖိုင်ထွက်</small></a>
+  </div>
+  <a class="tile wide" href="#settings">⚙️ Key မထည့်ရသေးရင် ဒီမှာအရင်ထည့်ပါ</a>
+</section>
+
+<section class="card" data-p="settings">
   <h2>🔑 Gemini API Keys</h2>
   <textarea id="keys" rows="3" placeholder="တစ်ကြောင်းကို key တစ်ခု။ limit ပြည့်ရင် နောက် key ကို အလိုလိုပြောင်းမယ်"></textarea>
   <div class="row small">
@@ -30,15 +56,15 @@
   <label>Edge Worker URL (Edge အသံအတွက်) <input id="edgeUrl" placeholder="https://edge-tts.xxxx.workers.dev"></label>
 </section>
 
-<section class="card">
+<section class="card" data-p="dub recap sub">
   <h2>🎬 1. Video ရွေး</h2>
   <input type="file" id="file" accept="video/*">
   <video id="preview" controls playsinline></video>
   <p id="vinfo" class="small"></p>
 </section>
 
-<section class="card">
-  <h2>📝 2. စာသား</h2>
+<section class="card" data-p="dub recap sub">
+  <h2>📝 2. <span id="txtTitle">စာသား</span></h2>
   <label>ဘာသာပြန်မယ့်ဘာသာ
     <select id="lang">
       <option value="Burmese (Myanmar)">မြန်မာ</option>
@@ -51,12 +77,20 @@
       <option value="Japanese">日本語</option>
     </select>
   </label>
-  <label>ဘာကိုဖတ်မလဲ
+  <label id="sourceBox">ဘာကိုဖတ်မလဲ
     <select id="source">
       <option value="audio">ပြောသံ (Audio)</option>
       <option value="screen">Video ပေါ်က စာတန်း</option>
     </select>
   </label>
+  <div id="recapBox" class="hidden">
+    <label>Recap ပြောသူ <select id="recapG"><option value="m">ယောကျ်ား</option><option value="f">မိန်းမ</option></select></label>
+    <label>ပုံစံ <select id="recapTone">
+      <option value="exciting and dramatic, building suspense">စိတ်လှုပ်ရှားဖွယ်</option>
+      <option value="funny and casual, like telling a friend">ပေါ့ပေါ့ပါးပါး ဟာသ</option>
+      <option value="calm, clear storytelling">ငြိမ်ငြိမ် ပုံပြင်ပြော</option>
+    </select></label>
+  </div>
   <button id="btnTranscribe">🤖 AI နဲ့ စာထုတ် + ဘာသာပြန်</button>
   <details>
     <summary>✍️ ကိုယ့်စာ ကူးထည့်မယ်</summary>
@@ -67,8 +101,8 @@
   <div id="segs"></div>
 </section>
 
-<section class="card">
-  <h2>🔊 3. အသံ</h2>
+<section class="card" data-p="dub recap tts">
+  <h2>🔊 <span class="num">3. </span>အသံ</h2>
   <label>အသံ engine
     <select id="engine">
       <option value="gemini">✨ Gemini (ခံစားချက်ပါ)</option>
@@ -95,12 +129,21 @@
       <option value="naturally and calmly">ရိုးရိုး</option>
     </select>
   </label>
-  <label>မူရင်းအသံ အကျယ် <input type="range" id="origVol" min="0" max="100" value="15"> <span id="origVolV">15%</span></label>
-  <button id="btnTest" class="ghost">▶️ ပထမစာကြောင်း အသံစမ်းနားထောင်</button>
-  <audio id="testAudio" controls></audio>
+  <label data-p="dub recap">မူရင်းအသံ အကျယ် <input type="range" id="origVol" min="0" max="100" value="15"> <span id="origVolV">15%</span></label>
+  <button id="btnTest" class="ghost" data-p="dub recap">▶️ ပထမစာကြောင်း အသံစမ်းနားထောင်</button>
+  <audio id="testAudio" controls data-p="dub recap"></audio>
 </section>
 
-<section class="card">
+<section class="card" data-p="tts">
+  <h2>🗣️ စာ → အသံ</h2>
+  <textarea id="ttsText" rows="8" placeholder="စာရိုက်ထည့်ပါ။ စာပိုဒ်တစ်ခုချင်း အသံထုတ်ပြီး ဆက်ပေးမယ်။"></textarea>
+  <label>အသံ <select id="ttsG"><option value="m">ယောကျ်ား</option><option value="f">မိန်းမ</option></select></label>
+  <button id="btnTTS">🔊 အသံထုတ်မယ်</button>
+  <audio id="ttsAudio" controls></audio>
+  <a id="ttsDl" class="hidden dlbtn" download="dubmyan_voice.mp3">⬇️ MP3 Download</a>
+</section>
+
+<section class="card" data-p="dub recap sub">
   <h2>✨ 4. Effects</h2>
   <label class="chk"><input type="checkbox" id="subOn" checked> စာတန်းထိုးမယ်</label>
   <label>စာတန်းနေရာ <select id="subPos"><option value="bottom">အောက်</option><option value="top">အပေါ်</option></select></label>
@@ -113,20 +156,20 @@
   <label class="chk"><input type="checkbox" id="small720" checked> 720p အထိ ချုံ့မယ် (မြန်တယ်)</label>
 </section>
 
-<section class="card">
-  <h2>🚀 5. ထုတ်မယ်</h2>
+<section class="card" data-p="dub recap sub tts settings">
+  <h2 data-p="dub recap sub">🚀 5. ထုတ်မယ်</h2>
   <div class="btns">
-    <button id="btnDub">🎙️ အသံဘာသာပြန် Video</button>
-    <button id="btnSubVid" class="alt">💬 စာတန်းပဲ Video</button>
-    <button id="btnSrt" class="ghost">📄 SRT ဖိုင်</button>
+    <button id="btnDub" data-p="dub recap">🎙️ အသံပါ Video ထုတ်မယ်</button>
+    <button id="btnSubVid" class="alt" data-p="sub">💬 စာတန်း Video ထုတ်မယ်</button>
+    <button id="btnSrt" class="ghost" data-p="dub recap sub">📄 SRT ဖိုင်</button>
   </div>
   <div id="progress"><div id="bar"></div></div>
   <pre id="log"></pre>
-  <video id="result" controls playsinline></video>
-  <a id="dl" class="hidden" download>⬇️ Download</a>
+  <video id="result" controls playsinline data-p="dub recap sub"></video>
+  <a id="dl" class="hidden dlbtn" download data-p="dub recap sub">⬇️ Download</a>
 </section>
 
-<p class="foot">ကိုယ့်မှာ မူပိုင်ခွင့်ရှိတဲ့ video တွေကိုပဲ သုံးပါ။ အားလုံး ဖုန်း browser ထဲမှာပဲ လုပ်တာမို့ video ရှည်ရင် ကြာနိုင်ပါတယ်။</p>
+<p class="foot" data-p="home dub recap sub">ကိုယ့်မှာ မူပိုင်ခွင့်ရှိတဲ့ video တွေကိုပဲ သုံးပါ။ အားလုံး ဖုန်း browser ထဲမှာပဲ လုပ်တာမို့ video ရှည်ရင် ကြာနိုင်ပါတယ်။</p>
 </main>
 <script type="module" src="app.js"></script>
 <button id="installBtn" class="hidden" style="position:fixed;right:14px;bottom:14px;z-index:99">📲 App အဖြစ်ထည့်မယ်</button>

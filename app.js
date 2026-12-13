@@ -42,12 +42,37 @@ $("engine").onchange = engineUI; engineUI();
 const sgn = (n) => (n >= 0 ? "+" : "") + n;
 $("edgeRate").oninput = () => ($("edgeRateV").textContent = sgn(+$("edgeRate").value) + "%");
 $("edgePitch").oninput = () => ($("edgePitchV").textContent = sgn(+$("edgePitch").value) + "Hz");
-$("origVol").oninput = () => ($("origVolV").textContent = $("origVol").value + "%");
+$("origVol").oninput = () => (localStorage.setItem("dm_recapVolSet", "1"), $("origVolV").textContent = $("origVol").value + "%");
 
 function keys() { return $("keys").value.split(/\s+/).map((s) => s.trim()).filter(Boolean); }
 function log(m) { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; }
 function prog(p) { $("bar").style.width = Math.max(0, Math.min(100, p)) + "%"; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- pages ----------
+let MODE = "home";
+const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings" };
+function openMenu(o) { $("drawer").classList.toggle("open", o); $("shade").classList.toggle("hidden", !o); }
+$("menuBtn").onclick = () => openMenu(true);
+$("shade").onclick = () => openMenu(false);
+function route() {
+  MODE = (location.hash || "#home").slice(1);
+  if (!TITLES.hasOwnProperty(MODE)) MODE = "home";
+  if (MODE !== "home" && MODE !== "settings" && !keys().length) { location.hash = "#settings"; alert("Gemini API key အရင်ထည့်ပါ"); return; }
+  document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE)));
+  document.querySelectorAll("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + MODE));
+  $("pageTitle").textContent = TITLES[MODE];
+  const recap = MODE === "recap";
+  $("recapBox").classList.toggle("hidden", !recap);
+  $("sourceBox").classList.toggle("hidden", recap);
+  $("txtTitle").textContent = recap ? "Recap ဇာတ်ညွှန်း" : "စာသား";
+  $("btnTranscribe").textContent = recap ? "🤖 AI နဲ့ Recap ဇာတ်ညွှန်းရေးမယ်" : "🤖 AI နဲ့ စာထုတ် + ဘာသာပြန်";
+  document.querySelectorAll(".num").forEach((n) => (n.style.display = MODE === "tts" ? "none" : ""));
+  if (recap && !localStorage.getItem("dm_recapVolSet")) { $("origVol").value = 8; $("origVolV").textContent = "8%"; }
+  openMenu(false);
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", route);
 
 // ---------- video ----------
 $("file").onchange = () => {
@@ -131,7 +156,14 @@ $("btnTranscribe").onclick = () => run(async () => {
   await writeInput(ff);
   const lang = $("lang").value;
   let part;
-  if ($("source").value === "screen") {
+  if (MODE === "recap") {
+    log("🎞️ Video ကို AI ကြည့်လို့ရအောင် သေးအောင်လုပ်နေတယ်...");
+    const ha = await hasAudio(ff);
+    await ff.exec(["-i", "in.mp4", "-vf", "fps=1,scale=-2:360", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "36", ...(ha ? ["-ac", "1", "-ar", "16000", "-c:a", "aac", "-b:a", "24k"] : ["-an"]), "low.mp4"]);
+    const d = await ff.readFile("low.mp4");
+    if (d.length > 18e6) throw new Error("Video ရှည်လွန်းတယ် (၁၅ မိနစ်အောက် ဖြတ်ပြီးစမ်းပါ)");
+    part = { inline_data: { mime_type: "video/mp4", data: b64(d) } };
+  } else if ($("source").value === "screen") {
     log("🎞️ Video ကို သေးအောင်လုပ်နေတယ်...");
     await ff.exec(["-i", "in.mp4", "-an", "-vf", "fps=2,scale=-2:360", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "34", "low.mp4"]);
     const d = await ff.readFile("low.mp4");
@@ -147,7 +179,11 @@ $("btnTranscribe").onclick = () => run(async () => {
   prog(30);
   log("🤖 Gemini စာထုတ် + ဘာသာပြန်နေတယ်...");
   const src = $("source").value === "screen" ? "the burned-in on-screen subtitles/captions (ignore logos and watermarks)" : "the spoken dialogue";
-  const prompt = `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
+  const g = $("recapG").value;
+  const prompt = MODE === "recap" ? `Watch this ${duration ? Math.round(duration) + "-second " : ""}video and write a movie-recap narration in ${lang}, ${$("recapTone").value}, like popular Myanmar movie recap channels (narrator tells what is happening and why, uses character descriptions like "the young man" / "the girl" if names unknown, hooks the viewer at the start).
+Split it into timed segments that follow what is on screen at that moment, covering the whole video with no long gaps.
+Return ONLY a JSON array. Each item: {"start": seconds, "end": seconds, "orig": short description of the scene, "tr": ${lang} narration, "g": "${g}"}.
+Segments 3-10 seconds, in order, not overlapping. Each narration must be short enough to be spoken naturally within its time slot (about 2.5 words per second).` : `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
 Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure)}.
 Keep segments 1-8 seconds, in order, not overlapping. The translation must be short enough to be spoken within its time slot.`;
   const res = await gemini($("textModel").value.trim(), {
@@ -157,7 +193,7 @@ Keep segments 1-8 seconds, in order, not overlapping. The translation must be sh
   const txt = res.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
   let arr;
   try { arr = JSON.parse(txt.replace(/^```json|```$/g, "").trim()); } catch (e) { throw new Error("AI အဖြေ မဖတ်နိုင်ဘူး၊ ထပ်စမ်းပါ"); }
-  segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: s.g === "f" ? "f" : "m" }));
+  segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m") }));
   segs.sort((a, b) => a.start - b.start);
   renderSegs();
   prog(100);
@@ -386,6 +422,30 @@ async function build(withVoice) {
 $("btnDub").onclick = () => run(() => build(true));
 $("btnSubVid").onclick = () => run(() => { if (!$("subOn").checked) $("subOn").checked = true; return build(false); });
 
+$("btnTTS").onclick = () => run(async () => {
+  const parts = $("ttsText").value.split(/\n\s*\n|\n/).map((x) => x.trim()).filter(Boolean);
+  if (!parts.length) throw new Error("စာရိုက်ထည့်ပါ");
+  const ff = await getFF();
+  const names = [];
+  for (let i = 0; i < parts.length; i++) {
+    log(`🔊 ${i + 1}/${parts.length}`);
+    const { wav, ext } = await tts({ tr: parts[i], g: $("ttsG").value });
+    const n = `t${i}.${ext}`; await ff.writeFile(n, wav); names.push(n);
+    prog(((i + 1) / parts.length) * 85);
+    if ($("engine").value !== "edge") await sleep(400);
+  }
+  const args = [];
+  names.forEach((n) => args.push("-i", n));
+  const fl = names.map((_, i) => `[${i}:a]aresample=24000,aformat=channel_layouts=mono,apad=pad_dur=0.35[a${i}]`).join(";") +
+    ";" + names.map((_, i) => `[a${i}]`).join("") + `concat=n=${names.length}:v=0:a=1[out]`;
+  await ff.exec([...args, "-filter_complex", fl, "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "96k", "voice.mp3"]);
+  const out = await ff.readFile("voice.mp3");
+  const url = URL.createObjectURL(new Blob([out], { type: "audio/mpeg" }));
+  $("ttsAudio").src = url; $("ttsAudio").classList.add("show");
+  $("ttsDl").href = url; $("ttsDl").classList.remove("hidden");
+  prog(100); log("✅ အသံဖိုင် ရပြီ");
+});
+
 async function run(fn) {
   if (busy) return log("⏳ လုပ်နေတုန်းပါ၊ ခဏစောင့်ပါ");
   busy = true; document.querySelectorAll("button").forEach((b) => (b.disabled = true));
@@ -393,3 +453,4 @@ async function run(fn) {
   finally { busy = false; document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
 }
 function fmt(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
+route();
