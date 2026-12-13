@@ -401,7 +401,7 @@ async function tts(seg) {
     catch (er) {
       if (er.net) throw er;
       log("↪️ ဒီစာကြောင်း Gemini မရ – Edge အသံနဲ့ အစားထိုး");
-      try { r = await edgeTts(seg); } catch (e2) { throw er; }
+      try { r = await edgeTts(seg); } catch (e2) { log("❌ " + e2.message.slice(0, 200)); throw er; }
     }
   }
   ttsCache.set(k, r); idb.set("t:" + k, r);
