@@ -53,3 +53,15 @@ video.show,audio.show{display:block}
 .tile.wide{margin-top:10px;font-weight:400;font-size:14px}
 .dlbtn{display:block;text-align:center;background:#16a34a;color:#fff;padding:12px;border-radius:12px;margin-top:8px;text-decoration:none}
 .pghide{display:none!important}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.chip{width:auto;margin:0;padding:8px 14px;background:#1d2245;border:1px solid #2f3566;border-radius:999px;font-size:14px;color:#dfe3ff}
+.chip.on{background:linear-gradient(90deg,#7c3aed,#6d28d9);border-color:#a78bfa;color:#fff;box-shadow:0 0 0 2px #7c3aed33}
+.chips.seg2 .chip{flex:1;text-align:center;padding:11px}
+.lbl{margin:10px 0 2px;font-size:14px;color:#c8cdea}
+.drop{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px dashed #3b4280;border-radius:16px;padding:28px 12px;text-align:center;font-size:30px;color:#fff;background:#11152b;cursor:pointer;margin:0}
+.drop b{font-size:16px}
+.drop small{font-size:12px;color:#8b93bb}
+button.big{padding:15px;font-size:17px;font-weight:700;background:linear-gradient(90deg,#7c3aed,#0891b2);box-shadow:0 6px 18px #7c3aed40}
+.free{font-size:11px;background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;vertical-align:middle}
+details.adv summary,#segBox summary{cursor:pointer;color:#c8cdea;font-size:15px}
+details.adv[open] summary{margin-bottom:8px}

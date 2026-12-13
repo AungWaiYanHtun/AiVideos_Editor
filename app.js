@@ -51,6 +51,34 @@ function log(m) { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; }
 function prog(p) { $("bar").style.width = Math.max(0, Math.min(100, p)) + "%"; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// ---------- chips ----------
+const POP_M = ["Puck", "Charon", "Fenrir", "Orus", "Algenib", "Iapetus"];
+const POP_F = ["Kore", "Aoede", "Leda", "Zephyr", "Despina", "Sulafat"];
+function voiceChips(boxId, selId, pop) {
+  const box = $(boxId); box.innerHTML = "";
+  const cur = $(selId).value;
+  const list = pop.includes(cur) ? pop : [cur, ...pop.slice(0, 5)];
+  list.forEach((v) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (v === cur ? " on" : ""); b.textContent = v;
+    b.onclick = () => { $(selId).value = v; $(selId).onchange?.(); voiceChips(boxId, selId, pop); };
+    box.appendChild(b);
+  });
+}
+function syncChips() {
+  document.querySelectorAll(".chips[data-for]").forEach((g) => {
+    const sel = $(g.dataset.for);
+    g.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.v === sel.value));
+  });
+  document.querySelectorAll(".chip.tog").forEach((c) => c.classList.toggle("on", $(c.dataset.cb).checked));
+  voiceChips("maleChips", "maleVoice", POP_M);
+  voiceChips("femaleChips", "femaleVoice", POP_F);
+}
+document.querySelectorAll(".chips[data-for]").forEach((g) => g.querySelectorAll(".chip").forEach((c) => (c.onclick = () => {
+  const sel = $(g.dataset.for); sel.value = c.dataset.v; sel.dispatchEvent(new Event("change")); syncChips();
+})));
+document.querySelectorAll(".chip.tog").forEach((c) => (c.onclick = () => { const cb = $(c.dataset.cb); cb.checked = !cb.checked; cb.onchange?.(); syncChips(); }));
+["maleVoice", "femaleVoice"].forEach((id) => $(id).addEventListener("change", syncChips));
+
 // ---------- pages ----------
 let MODE = "home";
 const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings" };
@@ -68,7 +96,9 @@ function route() {
   $("recapBox").classList.toggle("hidden", !recap);
   $("sourceBox").classList.toggle("hidden", recap);
   $("txtTitle").textContent = recap ? "Recap ဇာတ်ညွှန်း" : "စာသား";
-  $("btnTranscribe").textContent = recap ? "🤖 AI နဲ့ Recap ဇာတ်ညွှန်းရေးမယ်" : "🤖 AI နဲ့ စာထုတ် + ဘာသာပြန်";
+  $("btnTranscribe").textContent = recap ? "📝 Recap ဇာတ်ညွှန်းအရင်ရေးပြီး ပြင်မယ်" : "📝 စာသားအရင်ထုတ်ပြီး ပြင်မယ်";
+  document.querySelectorAll(".num3").forEach((n) => (n.textContent = MODE === "sub" ? "2." : "3."));
+  syncChips();
   document.querySelectorAll(".num").forEach((n) => (n.style.display = MODE === "tts" ? "none" : ""));
   if (recap && !localStorage.getItem("dm_recapVolSet")) { $("origVol").value = 8; $("origVolV").textContent = "8%"; }
   openMenu(false);
@@ -80,6 +110,7 @@ addEventListener("hashchange", route);
 $("file").onchange = () => {
   file = $("file").files[0];
   if (!file) return;
+  $("dropLbl").innerHTML = "✅ <b></b><small>ပြောင်းချင်ရင် ထပ်နှိပ်ပါ</small>"; $("dropLbl").querySelector("b").textContent = file.name;
   const v = $("preview");
   v.src = URL.createObjectURL(file);
   v.classList.add("show");
@@ -169,7 +200,7 @@ function b64(u8) {
 }
 function unb64(s) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 
-$("btnTranscribe").onclick = () => run(async () => {
+async function doTranscribe() {
   if (!file) throw new Error("Video အရင်ရွေးပါ");
   const ff = await getFF();
   await writeInput(ff);
@@ -216,8 +247,9 @@ Keep segments 1-8 seconds, in order, not overlapping. The translation must be sh
   segs.sort((a, b) => a.start - b.start);
   renderSegs();
   prog(100);
-  log(`✅ စာကြောင်း ${segs.length} ကြောင်းရပြီ။ လိုရင် ပြင်ပါ။`);
-});
+  log(`✅ စာကြောင်း ${segs.length} ကြောင်းရပြီ။`);
+}
+$("btnTranscribe").onclick = () => run(async () => { await doTranscribe(); $("segBox").open = true; log("✏️ အောက်က \"စာသား ပြင်မယ်\" မှာ ပြင်ပြီး စတင်မယ် နှိပ်ပါ"); });
 
 $("btnPaste").onclick = () => {
   const lines = $("paste").value.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -236,6 +268,7 @@ $("btnPaste").onclick = () => {
 
 function renderSegs() {
   const box = $("segs"); box.innerHTML = "";
+  $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length;
   segs.forEach((s, i) => {
     const d = document.createElement("div"); d.className = "seg";
     d.innerHTML = `<div class="top">#${i + 1}
@@ -399,7 +432,7 @@ async function subPng(text, W) {
 // ---------- build ----------
 async function build(withVoice) {
   if (!file) throw new Error("Video အရင်ရွေးပါ");
-  if (!segs.length) throw new Error("စာကြောင်း အရင်ထုတ်ပါ (AI သို့ ကူးထည့်)");
+  if (!segs.length) { await doTranscribe(); if (!segs.length) throw new Error("စာကြောင်း မရဘူး၊ ထပ်စမ်းပါ"); }
   const ff = await getFF();
   await writeInput(ff);
   const audioIn = await hasAudio(ff);

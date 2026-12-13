@@ -59,13 +59,90 @@
 
 <section class="card" data-p="dub recap sub">
   <h2>🎬 1. Video ရွေး</h2>
-  <input type="file" id="file" accept="video/*">
+  <label class="drop" for="file" id="dropLbl">📹 <b>Video ရွေးရန် နှိပ်ပါ</b><small>MP4 • ၃ မိနစ်အောက် အကောင်းဆုံး</small></label>
+  <input type="file" id="file" accept="video/*" class="hidden">
   <video id="preview" controls playsinline></video>
   <p id="vinfo" class="small"></p>
+  <div id="sourceBox">
+    <p class="lbl">ဘာကနေ ဘာသာပြန်မလဲ</p>
+    <div class="chips" data-for="source">
+      <button type="button" class="chip" data-v="audio">🎧 ပြောသံ</button>
+      <button type="button" class="chip" data-v="screen">💬 Video ပေါ်ကစာ</button>
+    </div>
+  </div>
+  <div id="recapBox" class="hidden">
+    <p class="lbl">Recap ပြောသူ</p>
+    <div class="chips" data-for="recapG">
+      <button type="button" class="chip" data-v="m">👨 ယောကျ်ား</button>
+      <button type="button" class="chip" data-v="f">👩 မိန်းမ</button>
+    </div>
+    <p class="lbl">ပြောပုံ</p>
+    <div class="chips" data-for="recapTone">
+      <button type="button" class="chip" data-v="exciting and dramatic, building suspense">🔥 စိတ်လှုပ်ရှား</button>
+      <button type="button" class="chip" data-v="funny and casual, like telling a friend">😂 ဟာသ</button>
+      <button type="button" class="chip" data-v="calm, clear storytelling">📖 ပုံပြင်ပြော</button>
+    </div>
+  </div>
+</section>
+
+<section class="card" data-p="dub recap tts">
+  <h2>🔊 <span class="num">2. </span>အသံ</h2>
+  <div class="chips seg2" data-for="engine">
+    <button type="button" class="chip" data-v="gemini">✨ Gemini</button>
+    <button type="button" class="chip" data-v="edge">🌐 Edge</button>
+  </div>
+  <div id="gemBox">
+    <p class="lbl">👨 ယောကျ်ားအသံ</p>
+    <div class="chips" id="maleChips"></div>
+    <p class="lbl">👩 မိန်းမအသံ</p>
+    <div class="chips" id="femaleChips"></div>
+  </div>
+  <div id="edgeBox" class="hidden">
+    <p class="small">👨 Thiha နဲ့ 👩 Nilar – မြန်ပြီး limit မရှိ (Settings မှာ Worker URL လိုတယ်)</p>
+    <label>🏃 အမြန်နှုန်း <input type="range" id="edgeRate" min="-30" max="60" value="10"> <span id="edgeRateV">+10%</span></label>
+    <label>🎚️ Pitch <input type="range" id="edgePitch" min="-20" max="20" value="0"> <span id="edgePitchV">+0Hz</span></label>
+  </div>
+  <button id="btnTest" class="ghost" data-p="dub recap">▶️ အသံစမ်းနားထောင်</button>
+  <audio id="testAudio" controls data-p="dub recap"></audio>
+</section>
+
+<section class="card" data-p="tts">
+  <h2>🗣️ စာ → အသံ</h2>
+  <textarea id="ttsText" rows="8" placeholder="စာရိုက်ထည့်ပါ။ စာပိုဒ်တစ်ခုချင်း အသံထုတ်ပြီး ဆက်ပေးမယ်။"></textarea>
+  <div class="chips" data-for="ttsG">
+    <button type="button" class="chip" data-v="m">👨 ယောကျ်ား</button>
+    <button type="button" class="chip" data-v="f">👩 မိန်းမ</button>
+  </div>
+  <select id="ttsG" class="hidden"><option value="m">ယောကျ်ား</option><option value="f">မိန်းမ</option></select>
+  <button id="btnTTS" class="big">🔊 အသံထုတ်မယ်</button>
+  <audio id="ttsAudio" controls></audio>
+  <a id="ttsDl" class="hidden dlbtn" download="recapyoon_voice.mp3">⬇️ MP3 Download</a>
 </section>
 
 <section class="card" data-p="dub recap sub">
-  <h2>📝 2. <span id="txtTitle">စာသား</span></h2>
+  <h2>✨ <span class="num3">3.</span> Effects <span class="free">FREE</span></h2>
+  <div class="chips">
+    <button type="button" class="chip tog" data-cb="subOn">💬 စာတန်း</button>
+    <button type="button" class="chip tog" data-cb="blurOn">🫧 Blur</button>
+    <button type="button" class="chip tog" data-cb="mirror">🪞 Mirror</button>
+  </div>
+</section>
+
+<section class="card" data-p="dub recap sub">
+  <button id="btnDub" class="big" data-p="dub recap">🚀 စတင်မယ်</button>
+  <button id="btnSubVid" class="big" data-p="sub">🚀 စာတန်း Video ထုတ်မယ်</button>
+  <div id="progress"><div id="bar"></div></div>
+  <pre id="log"></pre>
+  <video id="result" controls playsinline></video>
+  <a id="dl" class="hidden dlbtn" download>⬇️ Download</a>
+  <details id="segBox" class="hidden">
+    <summary>📝 စာသား ပြင်မယ် (<span id="segN">0</span> ကြောင်း) – ပြင်ပြီး "စတင်မယ်" ပြန်နှိပ်</summary>
+    <div id="segs"></div>
+  </details>
+</section>
+
+<details class="card adv" data-p="dub recap sub">
+  <summary>⚙️ အဆင့်မြင့် ဆက်တင်</summary>
   <label>ဘာသာပြန်မယ့်ဘာသာ
     <select id="lang">
       <option value="Burmese (Myanmar)">မြန်မာ</option>
@@ -78,52 +155,20 @@
       <option value="Japanese">日本語</option>
     </select>
   </label>
-  <label id="sourceBox">ဘာကိုဖတ်မလဲ
-    <select id="source">
-      <option value="audio">ပြောသံ (Audio)</option>
-      <option value="screen">Video ပေါ်က စာတန်း</option>
-    </select>
-  </label>
-  <div id="recapBox" class="hidden">
-    <label>Recap ပြောသူ <select id="recapG"><option value="m">ယောကျ်ား</option><option value="f">မိန်းမ</option></select></label>
-    <label>ပုံစံ <select id="recapTone">
-      <option value="exciting and dramatic, building suspense">စိတ်လှုပ်ရှားဖွယ်</option>
-      <option value="funny and casual, like telling a friend">ပေါ့ပေါ့ပါးပါး ဟာသ</option>
-      <option value="calm, clear storytelling">ငြိမ်ငြိမ် ပုံပြင်ပြော</option>
-    </select></label>
+  <select id="source" class="hidden"><option value="audio">audio</option><option value="screen">screen</option></select>
+  <select id="recapG" class="hidden"><option value="m">m</option><option value="f">f</option></select>
+  <select id="recapTone" class="hidden">
+    <option value="exciting and dramatic, building suspense">a</option>
+    <option value="funny and casual, like telling a friend">b</option>
+    <option value="calm, clear storytelling">c</option>
+  </select>
+  <select id="engine" class="hidden"><option value="gemini">gemini</option><option value="edge">edge</option></select>
+  <div class="grid2">
+    <label>ယောကျ်ားအသံ (အားလုံး) <select id="maleVoice"></select></label>
+    <label>မိန်းမအသံ (အားလုံး) <select id="femaleVoice"></select></label>
   </div>
-  <button id="btnTranscribe">🤖 AI နဲ့ စာထုတ် + ဘာသာပြန်</button>
-  <details>
-    <summary>✍️ ကိုယ့်စာ ကူးထည့်မယ်</summary>
-    <p class="small">တစ်ကြောင်းကို စာတစ်ပိုင်း။ AI စာထုတ်ပြီးသားဆိုရင် အချိန်အတိုင်း အစားထိုးမယ်၊ မထုတ်ရသေးရင် video အရှည်အလိုက် ညီတူခွဲမယ်။</p>
-    <textarea id="paste" rows="6"></textarea>
-    <button id="btnPaste" class="ghost">ထည့်မယ်</button>
-  </details>
-  <div id="segs"></div>
-</section>
-
-<section class="card" data-p="dub recap tts">
-  <h2>🔊 <span class="num">3. </span>အသံ</h2>
-  <label>အသံ engine
-    <select id="engine">
-      <option value="gemini">✨ Gemini (ခံစားချက်ပါ)</option>
-      <option value="edge">🌐 Edge (Nilar / Thiha – မြန်၊ limit မရှိ)</option>
-    </select>
-  </label>
-  <div id="edgeBox" class="hidden">
-    <div class="grid2">
-      <label>ယောကျ်ား <select id="edgeMale"><option value="my-MM-ThihaNeural">Thiha</option></select></label>
-      <label>မိန်းမ <select id="edgeFemale"><option value="my-MM-NilarNeural">Nilar</option></select></label>
-    </div>
-    <label>အမြန်နှုန်း <input type="range" id="edgeRate" min="-30" max="60" value="10"> <span id="edgeRateV">+10%</span></label>
-    <label>Pitch <input type="range" id="edgePitch" min="-20" max="20" value="0"> <span id="edgePitchV">+0Hz</span></label>
-    <p class="small">"!" ပါတဲ့စာကြောင်းကို အသံကျယ်/မြင့်ပြီး "..." ပါရင် နှေးနှေးလေး ဖတ်မယ်။</p>
-  </div>
-  <div class="grid2" id="gemBox">
-    <label>ယောကျ်ားအသံ <select id="maleVoice"></select></label>
-    <label>မိန်းမအသံ <select id="femaleVoice"></select></label>
-  </div>
-  <label id="styleBox">ပြောပုံ (style)
+  <div class="hidden"><select id="edgeMale"><option value="my-MM-ThihaNeural">Thiha</option></select><select id="edgeFemale"><option value="my-MM-NilarNeural">Nilar</option></select></div>
+  <label id="styleBox">Gemini ပြောပုံ
     <select id="style">
       <option value="like a passionate movie dubbing actor, with strong emotion that matches the line: loud when angry or shouting, soft when sad">ဇာတ်ကားအသံသွင်း (ခံစားချက်ပြင်း)</option>
       <option value="like an engaging movie recap narrator, lively and clear">Recap ပြောသူ</option>
@@ -131,44 +176,23 @@
     </select>
   </label>
   <label data-p="dub recap">မူရင်းအသံ အကျယ် <input type="range" id="origVol" min="0" max="100" value="15"> <span id="origVolV">15%</span></label>
-  <button id="btnTest" class="ghost" data-p="dub recap">▶️ ပထမစာကြောင်း အသံစမ်းနားထောင်</button>
-  <audio id="testAudio" controls data-p="dub recap"></audio>
-</section>
-
-<section class="card" data-p="tts">
-  <h2>🗣️ စာ → အသံ</h2>
-  <textarea id="ttsText" rows="8" placeholder="စာရိုက်ထည့်ပါ။ စာပိုဒ်တစ်ခုချင်း အသံထုတ်ပြီး ဆက်ပေးမယ်။"></textarea>
-  <label>အသံ <select id="ttsG"><option value="m">ယောကျ်ား</option><option value="f">မိန်းမ</option></select></label>
-  <button id="btnTTS">🔊 အသံထုတ်မယ်</button>
-  <audio id="ttsAudio" controls></audio>
-  <a id="ttsDl" class="hidden dlbtn" download="recapyoon_voice.mp3">⬇️ MP3 Download</a>
-</section>
-
-<section class="card" data-p="dub recap sub">
-  <h2>✨ 4. Effects</h2>
-  <label class="chk"><input type="checkbox" id="subOn" checked> စာတန်းထိုးမယ်</label>
   <label>စာတန်းနေရာ <select id="subPos"><option value="bottom">အောက်</option><option value="top">အပေါ်</option></select></label>
-  <label class="chk"><input type="checkbox" id="blurOn"> မူရင်းစာတန်းကို Blur ဖုံးမယ်</label>
   <div class="grid2">
     <label>Blur နေရာ (အပေါ်ကနေ %) <input type="number" id="blurY" value="78" min="0" max="95"></label>
     <label>Blur အမြင့် % <input type="number" id="blurH" value="16" min="3" max="60"></label>
   </div>
-  <label class="chk"><input type="checkbox" id="mirror"> Mirror (ဘယ်ညာလှန်)</label>
+  <div class="hidden"><input type="checkbox" id="subOn" checked><input type="checkbox" id="blurOn"><input type="checkbox" id="mirror"></div>
   <label class="chk"><input type="checkbox" id="small720" checked> 720p အထိ ချုံ့မယ် (မြန်တယ်)</label>
-</section>
-
-<section class="card" data-p="dub recap sub tts settings">
-  <h2 data-p="dub recap sub">🚀 5. ထုတ်မယ်</h2>
-  <div class="btns">
-    <button id="btnDub" data-p="dub recap">🎙️ အသံပါ Video ထုတ်မယ်</button>
-    <button id="btnSubVid" class="alt" data-p="sub">💬 စာတန်း Video ထုတ်မယ်</button>
-    <button id="btnSrt" class="ghost" data-p="dub recap sub">📄 SRT ဖိုင်</button>
-  </div>
-  <div id="progress"><div id="bar"></div></div>
-  <pre id="log"></pre>
-  <video id="result" controls playsinline data-p="dub recap sub"></video>
-  <a id="dl" class="hidden dlbtn" download data-p="dub recap sub">⬇️ Download</a>
-</section>
+  <button id="btnTranscribe" class="ghost">📝 စာသားအရင်ထုတ်ပြီး ပြင်မယ်</button>
+  <details>
+    <summary>✍️ ကိုယ့်စာ ကူးထည့်မယ်</summary>
+    <p class="small">တစ်ကြောင်းကို စာတစ်ပိုင်း။ AI စာထုတ်ပြီးသားဆိုရင် အချိန်အတိုင်း အစားထိုးမယ်၊ မထုတ်ရသေးရင် video အရှည်အလိုက် ညီတူခွဲမယ်။</p>
+    <textarea id="paste" rows="6"></textarea>
+    <button id="btnPaste" class="ghost">ထည့်မယ်</button>
+  </details>
+  <button id="btnSrt" class="ghost">📄 SRT ဖိုင် ဒေါင်းမယ်</button>
+  <span id="txtTitle" class="hidden"></span>
+</details>
 
 <p class="foot" data-p="home dub recap sub">ကိုယ့်မှာ မူပိုင်ခွင့်ရှိတဲ့ video တွေကိုပဲ သုံးပါ။ အားလုံး ဖုန်း browser ထဲမှာပဲ လုပ်တာမို့ video ရှည်ရင် ကြာနိုင်ပါတယ်။</p>
 </main>
