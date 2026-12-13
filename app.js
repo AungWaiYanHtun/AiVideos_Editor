@@ -290,7 +290,8 @@ Split it into timed segments that follow what is on screen at that moment, cover
 Return ONLY a JSON array. Each item: {"start": seconds, "end": seconds, "orig": short description of the scene, "tr": ${lang} narration, "g": "${g}"}.
 Segments 3-7 seconds, ONE or two short sentences each, in order, not overlapping. Each narration must fit its slot (about 2.5 Burmese words per second). Describe ONLY what really happens on screen and in the dialogue – do not make things up.` : `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
 LISTEN to how each line is actually said in the original audio (shouting, crying, whispering, angry, scared, laughing, calm...) and keep the same emotion and intensity in the translation (use "!" for shouting, "..." for hesitation).
-Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful")}.
+Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful"), "spk": speaker label "A","B","C"... (the SAME person always gets the SAME label for the whole clip; different people get different labels – identify them by their voice), "age": "child","young","adult" or "old", "voice": very short English description of that speaker's natural voice (e.g. "deep husky middle-aged man", "soft high young girl")}.
+Only make a segment where a character ACTUALLY speaks – no segment during silence, music or action. "start"/"end" must be exactly when that line is heard. If one person talks for a long time, split it at their natural pauses into separate short segments with their real times.
 Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. Each "tr" must be speakable within its slot: at most about 3 Burmese words per second of the slot (a 3-second slot = about 9 words). Translate the MEANING correctly and naturally like a real Myanmar drama dub; never invent dialogue that is not said.`;
   const reqBody = { contents: [{ parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } };
   let res;
@@ -301,10 +302,11 @@ Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. E
   const txt = res.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
   let arr;
   try { arr = JSON.parse(txt.replace(/^```json|```$/g, "").trim()); } catch (e) { throw new Error("AI အဖြေ မဖတ်နိုင်ဘူး၊ ထပ်စမ်းပါ"); }
-  segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m"), emo: EMO[s.emo] ? s.emo : "normal", how: String(s.how || "").slice(0, 80) }));
+  segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m"), emo: EMO[s.emo] ? s.emo : "normal", how: String(s.how || "").slice(0, 80), spk: MODE === "recap" ? "N" : String(s.spk || (s.g === "f" ? "F" : "M")).trim().slice(0, 3).toUpperCase(), age: ["child", "young", "adult", "old"].includes(s.age) ? s.age : "adult", voice: String(s.voice || "").slice(0, 60) }));
   segs.sort((a, b) => a.start - b.start);
   segs = splitLong(segs);
   renderSegs();
+  if (MODE !== "recap") { const m = speakerMap(); log("👥 ဇာတ်ကောင် " + Object.entries(m).map(([id, v]) => `${id}${v.g === "f" ? "♀" : "♂"}→${v.voice}`).join(", ")); }
   prog(100);
   log(`✅ စာကြောင်း ${segs.length} ကြောင်းရပြီ။`);
 }
@@ -359,6 +361,7 @@ function renderSegs() {
       <input type="number" step="0.1" value="${s.start}" data-k="start"> →
       <input type="number" step="0.1" value="${s.end}" data-k="end">
       <select data-k="g"><option value="m">♂</option><option value="f">♀</option></select>
+      ${MODE === "recap" ? "" : `<input data-k="spk" class="spk" title="ဇာတ်ကောင် (A, B, C...)" maxlength="3">`}
       <select data-k="emo">${Object.entries(EMO).map(([k, v]) => `<option value="${k}">${v.l}</option>`).join("")}</select>
       <button class="del">✕</button></div>
       ${s.orig ? `<div class="orig"></div>` : ""}
@@ -366,9 +369,10 @@ function renderSegs() {
     if (s.orig) d.querySelector(".orig").textContent = s.orig;
     d.querySelector("textarea").value = s.tr;
     d.querySelector('[data-k="g"]').value = s.g;
+    if (d.querySelector('[data-k="spk"]')) d.querySelector('[data-k="spk"]').value = s.spk || "";
     d.querySelector('[data-k="emo"]').value = s.emo || "normal";
     d.querySelectorAll("[data-k]").forEach((el) => (el.oninput = el.onchange = () => {
-      const k = el.dataset.k; s[k] = (k === "start" || k === "end") ? parseFloat(el.value) || 0 : el.value; if (k === "emo") s.how = "";
+      const k = el.dataset.k; s[k] = (k === "start" || k === "end") ? parseFloat(el.value) || 0 : (k === "spk" ? el.value.trim().toUpperCase() : el.value); if (k === "emo") s.how = "";
     }));
     d.querySelector(".del").onclick = () => { segs.splice(i, 1); renderSegs(); };
     box.appendChild(d);
@@ -379,7 +383,7 @@ function renderSegs() {
 const ttsCache = new Map(); // ရပြီးသားအသံ သိမ်းထား – error တက်ရင် ပြန်နှိပ်တဲ့အခါ အစကပြန်မလုပ်ရ
 async function tts(seg) {
   const e = $("engine").value;
-  const k = [e, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, $("followEmo").checked, seg.emo, seg.how, seg.tr].join("|");
+  const k = [e, seg.spk, seg.age, seg.voice, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, $("followEmo").checked, seg.emo, seg.how, seg.tr].join("|");
   if (ttsCache.has(k)) return ttsCache.get(k);
   const r = e === "edge" ? await edgeTts(seg) : await geminiTts(seg.tr, voiceFor(seg), seg);
   ttsCache.set(k, r);
@@ -401,6 +405,11 @@ async function edgeTts(seg) {
   if (/[?？]/.test(t)) { pitch += 3; }
   if ($("followEmo").checked && EMO[seg.emo]) { const [dr, dp, dv] = EMO[seg.emo].edge; rate += dr; pitch += dp; vol = Math.max(vol, 0) + dv; }
   const voice = seg.g === "f" ? $("edgeFemale").value : $("edgeMale").value;
+  if (MODE !== "recap") { // Edge မှာ မြန်မာအသံ ၂ မျိုးပဲရှိလို့ ဇာတ်ကောင်အလိုက် pitch ခွဲ
+    const sp = speakerMap()[seg.spk || seg.g];
+    if (sp) { pitch += [0, -12, 12, -22, 20, -6, 6][sp.k % 7]; rate += [0, -4, 5, -6, 6, 0, 3][sp.k % 7]; }
+    pitch += { child: 18, young: 5, adult: 0, old: -10 }[seg.age] || 0;
+  }
   let lastErr = "";
   for (let i = 0; i < 3; i++) {
     try {
@@ -417,6 +426,10 @@ async function edgeTts(seg) {
 }
 const NEW_TTS = "gemini-3.8-flash-tts";
 function lineStyle(text, seg) {
+  const vd = seg && seg.voice && MODE !== "recap" ? `in the voice of a ${seg.voice}, ` : "";
+  return vd + lineStyle0(text, seg);
+}
+function lineStyle0(text, seg) {
   if (seg && $("followEmo").checked && EMO[seg.emo] && (seg.emo !== "normal" || seg.how)) {
     return [EMO[seg.emo]?.say, seg.how, "keep the exact emotion and loudness of the original actor"].filter(Boolean).join(", ");
   }
@@ -477,7 +490,26 @@ function wavFromPcm(pcm, rate) {
   w(36, "data"); v.setUint32(40, pcm.length, true);
   const out = new Uint8Array(44 + pcm.length); out.set(new Uint8Array(h), 0); out.set(pcm, 44); return out;
 }
-const voiceFor = (s) => (s.g === "f" ? $("femaleVoice").value : $("maleVoice").value);
+// ဇာတ်ကောင်တစ်ယောက်ချင်း အသံမတူအောင် ခွဲပေး
+const AGE_POOL = {
+  m: { child: ["Leda", "Puck", "Sadachbia"], young: ["Puck", "Fenrir", "Achird", "Sadachbia", "Zubenelgenubi"], adult: ["Orus", "Charon", "Alnilam", "Iapetus", "Umbriel", "Algieba"], old: ["Algenib", "Rasalgethi", "Schedar", "Sadaltager"] },
+  f: { child: ["Leda", "Laomedeia", "Zephyr"], young: ["Leda", "Zephyr", "Laomedeia", "Autonoe", "Erinome"], adult: ["Kore", "Aoede", "Despina", "Sulafat", "Callirrhoe", "Pulcherrima"], old: ["Gacrux", "Vindemiatrix", "Achernar"] },
+};
+function speakerMap() {
+  const map = {}, used = new Set(), idx = {}; let n = 0;
+  for (const s of segs) {
+    const id = s.spk || s.g; if (map[id]) continue;
+    const g = s.g === "f" ? "f" : "m";
+    const mine = g === "f" ? $("femaleVoice").value : $("maleVoice").value;
+    let v;
+    if (!used.has(mine) && !Object.values(map).some((x) => x.g === g)) v = mine; // ပထမဆုံးဇာတ်ကောင် = ကိုယ်ရွေးထားတဲ့အသံ
+    else v = [...(AGE_POOL[g][s.age] || []), ...AGE_POOL[g].adult, ...(g === "f" ? FEMALE : MALE)].find((x) => !used.has(x)) || mine;
+    used.add(v); idx[g] = (idx[g] || 0) + 1;
+    map[id] = { g, voice: v, k: idx[g] - 1, n: n++, age: s.age };
+  }
+  return map;
+}
+const voiceFor = (s) => (MODE === "recap" ? (s.g === "f" ? $("femaleVoice").value : $("maleVoice").value) : (speakerMap()[s.spk || s.g]?.voice || (s.g === "f" ? $("femaleVoice").value : $("maleVoice").value)));
 
 $("btnTest").onclick = () => run(async () => {
   if (!segs.length) throw new Error("စာကြောင်း အရင်ထုတ်ပါ");
