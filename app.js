@@ -56,7 +56,7 @@ function renderKeys(blank) {
 function syncKeys() {
   const ks = [...document.querySelectorAll("#keyList input")].map((i) => i.value.trim()).filter(Boolean);
   const uniq = [...new Set(ks)];
-  $("keys").value = uniq.join("\n"); localStorage.setItem("dm_keys", $("keys").value); renderKeys();
+  $("keys").value = uniq.join("\n"); localStorage.setItem("dm_keys", $("keys").value); if (typeof deadTts !== "undefined") deadTts.clear(); renderKeys();
 }
 $("addKey").onclick = () => { syncKeys(); renderKeys(true); const ins = document.querySelectorAll("#keyList input"); const last = ins[ins.length - 1]; last.type = "text"; last.focus(); };
 $("pasteKeys").onclick = async () => {
@@ -495,7 +495,8 @@ const TTS_FALLBACK = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-prev
 const deadTts = new Set(); // ဒီတစ်ခါသုံးနေတုန်း limit ပြည့်တဲ့ model တွေ ထပ်မစမ်း
 async function geminiTts(text, voice, seg) {
   const first = $("ttsModel").value.trim() || NEW_TTS;
-  const chain = [first, NEW_TTS, ...TTS_FALLBACK].filter((m, i, a) => a.indexOf(m) === i && !deadTts.has(m));
+  let chain = [first, NEW_TTS, ...TTS_FALLBACK].filter((m, i, a) => a.indexOf(m) === i && !deadTts.has(m));
+  if (!chain.length) { deadTts.clear(); chain = [first, NEW_TTS, ...TTS_FALLBACK].filter((m, i, a) => a.indexOf(m) === i); } // key အသစ်ရှိရင် ပြန်စမ်း
   let last;
   for (const m of chain) {
     try { return await geminiTtsOne(m, text, voice, seg); }
