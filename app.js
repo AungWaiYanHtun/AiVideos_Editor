@@ -630,7 +630,7 @@ async function build(withVoice) {
   const af = []; let alabel = null;
   if (withVoice) {
     const mix = [];
-    const ov = $("muteOrig").checked ? 0 : (+$("origVol").value || 10) / 100;
+    const ov = $("muteOrig").checked ? 0 : ($("origVol").value === "" ? 10 : +$("origVol").value) / 100;
     if (audioIn && ov > 0) { af.push(`[0:a]aresample=24000,aformat=channel_layouts=mono,volume=${ov}[base]`); }
     else { af.push(`anullsrc=r=24000:cl=mono,atrim=0:${duration.toFixed(2)}[base]`); }
     mix.push("[base]");
@@ -640,7 +640,7 @@ async function build(withVoice) {
       log(`🔊 အသံ ${i + 1}/${segs.length} ...`);
       prog((i / segs.length) * 60);
       const { wav, dur, ext, g: isG } = await tts(s);
-      await ff.writeFile(`v${i}.${ext}`, wav);
+      await ff.writeFile(`v${i}.${ext}`, new Uint8Array(wav).slice()); // copy: ffmpeg transfer က cache ကို detach မလုပ်အောင်
       args.push("-i", `v${i}.${ext}`);
       const next = segs[i + 1];
       const st = Math.max(s.start, tEnd); // အရင်စကား မဆုံးခင် မထပ်ပြော
@@ -722,7 +722,7 @@ $("btnTTS").onclick = () => run(async () => {
   for (let i = 0; i < parts.length; i++) {
     log(`🔊 ${i + 1}/${parts.length}`);
     const { wav, ext } = await tts({ tr: parts[i], g: $("ttsG").value });
-    const n = `t${i}.${ext}`; await ff.writeFile(n, wav); names.push(n);
+    const n = `t${i}.${ext}`; await ff.writeFile(n, new Uint8Array(wav).slice()); names.push(n);
     prog(((i + 1) / parts.length) * 85);
     if ($("engine").value !== "edge") await sleep(400);
   }
