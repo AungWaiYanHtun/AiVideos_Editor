@@ -327,11 +327,11 @@ async function doTranscribe() {
   const prompt = MODE === "recap" ? `Watch this ${duration ? Math.round(duration) + "-second " : ""}video and write a movie-recap narration in ${lang}, ${$("recapTone").value}, like popular Myanmar movie recap channels (narrator tells what is happening and why, uses character descriptions like "the young man" / "the girl" if names unknown, hooks the viewer at the start).
 Split it into timed segments that follow what is on screen at that moment, covering the whole video with no long gaps.
 Return ONLY a JSON array. Each item: {"start": seconds, "end": seconds, "orig": short description of the scene, "tr": ${lang} narration, "g": "${g}"}.
-Segments 3-7 seconds, ONE or two short sentences each, in order, not overlapping. Each narration must fit its slot (about 2.5 Burmese words per second). Describe ONLY what really happens on screen and in the dialogue – do not make things up.` : `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
+Segments 3-7 seconds, ONE or two short sentences each, in order, not overlapping. Each narration must fit its slot (short enough to be spoken naturally in the slot). Describe ONLY what really happens on screen and in the dialogue – do not make things up.` : `Transcribe ${src} of this ${duration ? Math.round(duration) + "-second " : ""}clip into timed segments, then translate each into natural, spoken, emotional ${lang} suitable for dubbing a drama (not word-by-word; fix obvious transcription mistakes; keep names consistent; convert money units naturally).
 LISTEN to how each line is actually said in the original audio (shouting, crying, whispering, angry, scared, laughing, calm...) and keep the same emotion and intensity in the translation (use "!" for shouting, "..." for hesitation).
 Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful"), "spk": speaker label "A","B","C"... (the SAME person always gets the SAME label for the whole clip; different people get different labels – identify them by their voice), "age": "child","young","adult" or "old", "voice": very short English description of that speaker's natural voice (e.g. "deep husky middle-aged man", "soft high young girl")}.
 Only make a segment where a character ACTUALLY speaks – no segment during silence, music or action. "start"/"end" must be exactly when that line is heard. If one person talks for a long time, split it at their natural pauses into separate short segments with their real times.
-Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. Each "tr" must be speakable within its slot: at most about 3 Burmese words per second of the slot (a 3-second slot = about 9 words). Translate the MEANING correctly and naturally like a real Myanmar drama dub; never invent dialogue that is not said.`;
+Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. Each "tr" must be speakable within its slot: short enough to say naturally within its slot (about 2.5-3 words or 6-8 syllables per second). Translate the MEANING correctly and naturally like a real professional drama dub in ${lang}; never invent dialogue that is not said.`;
   const reqBody = { contents: [{ parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 65536 } };
   let arr, why = "";
   for (const m of [...new Set(["gemini-3.8-flash", "gemini-3.6-flash", $("textModel").value.trim()])]) {
@@ -511,7 +511,7 @@ async function geminiTtsOne(model, text, voice, seg) {
 async function geminiTtsTry(model, text, voice, seg, styled) {
   const legacy = /2\.5-.*tts|3\.1-flash-tts-preview/.test(model);
   const body = legacy
-    ? { contents: [{ parts: [{ text: styled ? `Say this ${lineStyle(text, seg)}: ${text}` : `Read aloud in Burmese: ${text}` }] }] }
+    ? { contents: [{ parts: [{ text: styled ? `Say this ${lineStyle(text, seg)}: ${text}` : `Read aloud in ${$("lang").value}: ${text}` }] }] }
     : { contents: [{ parts: styled ? [{ text, speech_metadata: { style: lineStyle(text, seg) } }] : [{ text }] }] };
   body.generationConfig = { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } };
   const res = await gemini(model, body);
@@ -1075,4 +1075,71 @@ function blurRect() {
   load(); setLabel();
   obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   run();
+})();
+
+// ---------- v49 target language per tool (Gemini text+TTS languages) ----------
+(function () {
+  // [code, prompt name, English, native, Edge male, Edge female, color]
+  const TL = [
+    ["MY","Burmese (Myanmar)","Burmese","မြန်မာ","my-MM-ThihaNeural","my-MM-NilarNeural","#d49a14"],
+    ["EN","English","English","English","en-US-GuyNeural","en-US-JennyNeural","#1a6fe8"],
+    ["RU","Russian","Russian","Русский","ru-RU-DmitryNeural","ru-RU-SvetlanaNeural","#c8323c"],
+    ["ES","Spanish","Spanish","Español","es-ES-AlvaroNeural","es-ES-ElviraNeural","#e6781e"],
+    ["ZH","Chinese (Simplified)","Chinese","中文","zh-CN-YunxiNeural","zh-CN-XiaoxiaoNeural","#d22828"],
+    ["TH","Thai","Thai","ไทย","th-TH-NiwatNeural","th-TH-PremwadeeNeural","#3c50aa"],
+    ["JA","Japanese","Japanese","日本語","ja-JP-KeitaNeural","ja-JP-NanamiNeural","#b4285a"],
+    ["KO","Korean","Korean","한국어","ko-KR-InJoonNeural","ko-KR-SunHiNeural","#288c8c"],
+    ["VI","Vietnamese","Vietnamese","Tiếng Việt","vi-VN-NamMinhNeural","vi-VN-HoaiMyNeural","#d23c3c"],
+    ["ID","Indonesian","Indonesian","Bahasa Indonesia","id-ID-ArdiNeural","id-ID-GadisNeural","#b42828"],
+    ["HI","Hindi","Hindi","हिन्दी","hi-IN-MadhurNeural","hi-IN-SwaraNeural","#e08c1e"],
+    ["BN","Bengali","Bengali","বাংলা","bn-BD-PradeepNeural","bn-BD-NabanitaNeural","#1e8c50"],
+    ["TA","Tamil","Tamil","தமிழ்","ta-IN-ValluvarNeural","ta-IN-PallaviNeural","#a0501e"],
+    ["TE","Telugu","Telugu","తెలుగు","te-IN-MohanNeural","te-IN-ShrutiNeural","#7850b4"],
+    ["MR","Marathi","Marathi","मराठी","mr-IN-ManoharNeural","mr-IN-AarohiNeural","#c8641e"],
+    ["AR","Arabic","Arabic","العربية","ar-EG-ShakirNeural","ar-EG-SalmaNeural","#1e7850"],
+    ["TR","Turkish","Turkish","Türkçe","tr-TR-AhmetNeural","tr-TR-EmelNeural","#c81e32"],
+    ["FR","French","French","Français","fr-FR-HenriNeural","fr-FR-DeniseNeural","#2850b4"],
+    ["DE","German","German","Deutsch","de-DE-ConradNeural","de-DE-KatjaNeural","#3c3c3c"],
+    ["IT","Italian","Italian","Italiano","it-IT-DiegoNeural","it-IT-ElsaNeural","#1e8c3c"],
+    ["PT","Portuguese (Brazil)","Portuguese","Português","pt-BR-AntonioNeural","pt-BR-FranciscaNeural","#1e963c"],
+    ["NL","Dutch","Dutch","Nederlands","nl-NL-MaartenNeural","nl-NL-ColetteNeural","#e66e14"],
+    ["PL","Polish","Polish","Polski","pl-PL-MarekNeural","pl-PL-ZofiaNeural","#c8283c"],
+    ["RO","Romanian","Romanian","Română","ro-RO-EmilNeural","ro-RO-AlinaNeural","#1e46a0"],
+    ["UK","Ukrainian","Ukrainian","Українська","uk-UA-OstapNeural","uk-UA-PolinaNeural","#1e64c8"],
+  ];
+  const QUICK = ["MY", "EN", "RU", "ES"];
+  const vn = (v) => v.split("-")[2].replace("Neural", "");
+  const sel = $("lang");
+  sel.innerHTML = TL.map((t) => `<option value="${t[1]}">${t[3]}</option>`).join("");
+  function setT(code, save = true) {
+    const t = TL.find((x) => x[0] === code) || TL[0];
+    sel.value = t[1];
+    $("edgeMale").innerHTML = `<option value="${t[4]}">${vn(t[4])}</option>`;
+    $("edgeFemale").innerHTML = `<option value="${t[5]}">${vn(t[5])}</option>`;
+    $("tlToC").textContent = t[0]; $("tlToC").style.setProperty("--c", t[6]); $("tlToN").textContent = t[2];
+    $("tlVoice").textContent = `🔊 ${t[3]} – Edge: 👨 ${vn(t[4])} · 👩 ${vn(t[5])} | Gemini voice ✓`;
+    if ($("edgeNote")) $("edgeNote").textContent = `👨 ${vn(t[4])} နဲ့ 👩 ${vn(t[5])} – အသံဖတ်တာ limit မရှိ။ စာထုတ်/ဘာသာပြန်တာကတော့ Gemini key သုံးတယ်`;
+    $("tlQuick").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === t[0]));
+    if (save) localStorage.setItem("ry_tgt", t[0]);
+  }
+  for (const c of QUICK) { const t = TL.find((x) => x[0] === c); const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.v = c; b.innerHTML = `<i class="lgc" style="--c:${t[6]}">${c}</i>${t[2]}`; b.onclick = () => setT(c); $("tlQuick").appendChild(b); }
+  const more = document.createElement("button"); more.type = "button"; more.className = "chip"; more.textContent = "+ More"; more.onclick = () => openSheet(); $("tlQuick").appendChild(more);
+  async function openSheet() {
+    let pick = localStorage.getItem("ry_tgt") || "MY";
+    const box = document.createElement("div"); box.className = "tlsheet";
+    const q = document.createElement("input"); q.placeholder = "Search language"; q.className = "tlsearch"; box.appendChild(q);
+    const list = document.createElement("div"); list.className = "langlist"; box.appendChild(list);
+    for (const t of TL) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "lgi" + (t[0] === pick ? " sel" : ""); b.dataset.c = t[0]; b.dataset.s = (t[2] + " " + t[3] + " " + t[0]).toLowerCase();
+      b.innerHTML = `<b><i class="lgc" style="--c:${t[6]}">${t[0]}</i> ${t[2]} · ${t[3]}</b><small>Voices: ${vn(t[4])}, ${vn(t[5])} + Gemini</small><em>✓</em>`;
+      b.onclick = () => { pick = t[0]; list.querySelectorAll(".lgi").forEach((x) => x.classList.toggle("sel", x.dataset.c === pick)); };
+      list.appendChild(b);
+    }
+    q.oninput = () => { const s = q.value.toLowerCase().trim(); list.querySelectorAll(".lgi").forEach((x) => (x.style.display = !s || x.dataset.s.includes(s) ? "" : "none")); };
+    setTimeout(() => list.querySelector(".sel")?.scrollIntoView({ block: "center" }), 60);
+    if (await uiModal({ icon: "🌐", title: "Translate into…", ok: "Confirm", cancel: "Cancel", extra: box })) setT(pick);
+  }
+  $("tlTo").onclick = openSheet;
+  const saved = localStorage.getItem("ry_tgt");
+  setT(saved || (TL.find((t) => t[1] === sel.value) || TL[0])[0], false);
 })();

@@ -166,6 +166,18 @@ var b=document.querySelector(".tgbar .brand");if(b)b.textContent=this.decos[s.ge
   </div>
 </section>
 
+<section class="card tlcard" data-p="dub recap sub tts">
+  <h2>🌐 ဘာသာစကား</h2>
+  <div class="tlrow">
+    <div class="tlbox"><small>From</small><div class="tlsel"><i class="lgc" style="--c:#78829a">AU</i><b>Auto detect</b></div></div>
+    <span class="tlarrow">→</span>
+    <button type="button" class="tlbox to" id="tlTo"><small>To</small><div class="tlsel"><i class="lgc" id="tlToC">MY</i><b id="tlToN">Burmese</b><em>▾</em></div></button>
+  </div>
+  <div class="chips tlquick" id="tlQuick"></div>
+  <p class="small" id="tlVoice"></p>
+</section>
+
+
 <section class="card" data-p="dub recap tts">
   <h2>🔊 <span class="num">2. </span>အသံ</h2>
   <div class="chips tiles eng2" data-for="engine">
@@ -179,7 +191,7 @@ var b=document.querySelector(".tgbar .brand");if(b)b.textContent=this.decos[s.ge
     <div class="chips" id="femaleChips"></div>
   </div>
   <div id="edgeBox" class="hidden">
-    <p class="small">👨 Thiha နဲ့ 👩 Nilar – အသံဖတ်တာ limit မရှိ။ စာထုတ်/ဘာသာပြန်တာကတော့ Gemini key သုံးတယ်</p>
+    <p class="small" id="edgeNote">👨 Thiha နဲ့ 👩 Nilar – အသံဖတ်တာ limit မရှိ။ စာထုတ်/ဘာသာပြန်တာကတော့ Gemini key သုံးတယ်</p>
     <label>🏃 အမြန်နှုန်း <input type="range" id="edgeRate" min="-30" max="60" value="10"> <span id="edgeRateV">+10%</span></label>
     <label>🎚️ Pitch <input type="range" id="edgePitch" min="-20" max="20" value="0"> <span id="edgePitchV">+0Hz</span></label>
     <div class="rlbl"><span>နိမ့်</span><span>ပုံမှန်</span><span>မြင့်</span></div>
