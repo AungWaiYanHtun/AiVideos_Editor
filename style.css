@@ -445,3 +445,23 @@ button.big,#btnStart,#btnTTS{font-weight:700!important}
 /* Myanmar text needs taller lines so marks don't clip */
 :lang(my),body{line-height:1.55}
 .ft b,.hh b{line-height:1.3}
+/* v53 profile stats + rows redesign */
+.pbtns{margin-bottom:14px!important}
+.pstat{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px;background:none!important;padding:0!important;margin:4px 0 14px!important}
+.pstat div{border:0!important;border-radius:16px;padding:12px 4px 10px;text-align:center;background:color-mix(in srgb,var(--blue) 9%,var(--card))}
+.pstat div:nth-child(2){background:color-mix(in srgb,#f59e0b 13%,var(--card))}
+.pstat div:nth-child(3){background:color-mix(in srgb,#10b981 12%,var(--card))}
+.pstat b{font-size:20px!important;font-weight:800!important;line-height:1.2!important;color:var(--blue)!important;letter-spacing:-.3px}
+.pstat div:nth-child(2) b{color:#d97706!important}.pstat div:nth-child(3) b{color:#059669!important}
+.pstat small{display:block;margin-top:2px;font-size:11.5px!important;font-weight:500!important;color:var(--mut)!important}
+.prows{background:var(--card)!important;border:1px solid var(--line);border-radius:18px!important;padding:4px 6px!important;box-shadow:0 4px 14px -10px #0003}
+.prows a{gap:12px!important;padding:11px 8px!important;border-radius:12px;font-size:14.5px!important}
+.prows a+a{border-top:1px solid var(--line)!important}
+.prows a:active{background:var(--soft)}
+.prows i{width:34px!important;height:34px!important;border-radius:11px!important;font:700 13px/34px Inter,sans-serif!important;box-shadow:0 4px 10px -6px currentColor}
+.prows span{font-weight:600!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prows em{font-size:13px!important;font-weight:600;color:var(--mut)!important;display:flex;align-items:center;gap:6px}
+.prows em:after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-top:2px solid currentColor;transform:rotate(45deg);opacity:.55}
+.pnote{font-size:11.5px!important;color:var(--mut)!important;margin:12px 0 4px!important;text-align:center}
+.prows i{font-size:17px!important;line-height:34px!important;box-shadow:none!important}
+body.dark .prows i{filter:saturate(1.2) brightness(.85)}

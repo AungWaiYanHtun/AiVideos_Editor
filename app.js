@@ -949,8 +949,8 @@ function blurRect() {
   };
   window.renderProfile = async () => {
     paint();
-    const k = keys().length; $("psK").textContent = k; $("prK").textContent = k + " ›";
-    const n = (await idb.keys()).filter((x) => String(x).startsWith("h:")).length; $("psV").textContent = n; $("prH").textContent = n + " ›";
+    const k = keys().length; $("psK").textContent = k; $("prK").textContent = k;
+    const n = (await idb.keys()).filter((x) => String(x).startsWith("h:")).length; $("psV").textContent = n; $("prH").textContent = n;
     try { const e = await navigator.storage.estimate(); $("psS").textContent = (e.usage / 1048576).toFixed(0) + " MB"; } catch { $("psS").textContent = "-"; }
     $("prV").textContent = "အသံ – " + ($("engine").value === "edge" ? "Edge (Thiha/Nilar)" : "Gemini");
   };
