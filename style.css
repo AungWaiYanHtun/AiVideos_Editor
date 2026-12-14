@@ -253,3 +253,16 @@ button.big{padding:11px;font-size:14.5px}
 .chips .chip{padding:5px 10px;font-size:12px}
 label{font-size:13px}
 input,select,textarea{font-size:14px;padding:7px}
+/* v34: history rows */
+#hist .hh{gap:10px;padding:9px 0}
+.hh .av{cursor:pointer;font-size:14px!important}
+.hh .tx{overflow:hidden}
+.hh .tx b{word-break:normal;overflow-wrap:normal}
+.hbtns{display:flex;gap:6px;flex:none}
+.hb{width:32px!important;height:32px;margin:0!important;padding:0!important;border-radius:50%!important;display:flex;align-items:center;justify-content:center;font-size:13px!important;line-height:1;text-decoration:none;border:0;cursor:pointer}
+.hb.pl{background:var(--blue)!important;color:#fff!important}
+.hb.dl{background:#e3eeff!important;color:var(--blue)!important}
+.hb.rm{background:#ffe3e3!important;color:#d33!important}
+.mshade .modal{width:min(100%,440px)}
+.modal .mbtns{flex-wrap:wrap}
+.modal h3{font-size:14px!important;word-break:break-all}

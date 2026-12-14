@@ -732,31 +732,43 @@ async function build(withVoice) {
   idb.set("h:" + Date.now(), { name: a.download, blob: new Blob([data.buffer], { type: "video/mp4" }) }).then(renderHist);
 }
 // ---------- History ----------
+function playModal(blob, nm) {
+  const url = URL.createObjectURL(blob), v = document.createElement("video");
+  v.src = url; v.controls = true; v.playsInline = true; v.autoplay = true; v.className = "show"; v.style.cssText = "width:100%;max-height:60vh;border-radius:12px;background:#000";
+  const dl = document.createElement("a"); dl.className = "mbtn ghost2"; dl.href = url; dl.download = nm; dl.textContent = "⬇️ Download";
+  const wrap = document.createElement("div"); wrap.style.cssText = "display:flex;flex-direction:column;width:100%;gap:8px"; wrap.append(v, dl);
+  uiModal({ icon: "🎬", title: nm, ok: "ပိတ်မယ်", extra: wrap }).then(() => { v.pause(); setTimeout(() => URL.revokeObjectURL(url), 1500); });
+}
+var HCOL = ["#7850c8", "#1e8c5a", "#d25a1e", "#3c5ab4", "#dc465a", "#1a6fe8"];
 async function renderHist() {
   renderHomeHist();
   const box = $("hist"); if (!box) return;
   const ks = (await idb.keys()).filter((k) => String(k).startsWith("h:")).sort().reverse();
-  box.innerHTML = ks.length ? "" : "<p class='muted'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>";
+  box.innerHTML = ks.length ? "" : "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>";
+  let i = 0;
   for (const k of ks) {
     const it = await idb.get(k); if (!it) continue;
-    const d = new Date(+k.slice(2)), row = document.createElement("div"); row.className = "hrow";
-    row.innerHTML = `<span>${it.name}<br><small>${d.toLocaleString()} · ${(it.blob.size / 1048576).toFixed(1)} MB</small></span><button type="button">▶️</button><a download>⬇️</a><button type="button">🗑️</button>`;
-    const url = URL.createObjectURL(it.blob), [pl, del] = row.querySelectorAll("button"), dl = row.querySelector("a");
-    dl.href = url; dl.download = it.name;
-    pl.onclick = () => { const r = $("result"); r.src = url; r.classList.add("show"); r.scrollIntoView({ behavior: "smooth" }); r.play(); };
-    del.onclick = async () => { if (await uiConfirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist();
-// Google/mp3 အသံဟောင်းတွေ အလိုလို ရှင်း
-(async () => { let n = 0; for (const k of await idb.keys()) if (String(k).startsWith("t:")) { const v = await idb.get(k); if (v && (v.g || (v.ext === "mp3" && !v.e))) { await idb.del(k); n++; } } if (n) log(`🧹 Google အသံဟောင်း ${n} ကြောင်း ဖျက်ပြီး`); })(); } };
+    const nm = String(it.name || "video.mp4"), d = new Date(+k.slice(2));
+    const row = document.createElement("div"); row.className = "hh";
+    row.innerHTML = `<span class="av">▶</span><span class="tx"><b></b><small></small></span><span class="hbtns"><button type="button" class="hb pl" title="ကြည့်">▶</button><a class="hb dl" title="Download">⬇</a><button type="button" class="hb rm" title="ဖျက်">✕</button></span>`;
+    row.querySelector(".av").style.background = HCOL[i++ % HCOL.length];
+    row.querySelector("b").textContent = nm;
+    row.querySelector("small").textContent = `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${(it.blob.size / 1048576).toFixed(1)} MB`;
+    const dl = row.querySelector(".dl"); dl.href = URL.createObjectURL(it.blob); dl.download = nm;
+    const play = () => playModal(it.blob, nm);
+    row.querySelector(".pl").onclick = play; row.querySelector(".av").onclick = play;
+    row.querySelector(".rm").onclick = async () => { if (await uiConfirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist(); } };
     box.appendChild(row);
   }
 }
+// Google/mp3 အသံဟောင်းတွေ အလိုလို ရှင်း
+(async () => { let n = 0; for (const k of await idb.keys()) if (String(k).startsWith("t:")) { const v = await idb.get(k); if (v && (v.g || (v.ext === "mp3" && !v.e))) { await idb.del(k); n++; } } if (n) log(`🧹 Google အသံဟောင်း ${n} ကြောင်း ဖျက်ပြီး`); })();
 $("clearCache").onclick = async () => {
   if (!await uiConfirm("သိမ်းထားတဲ့ အသံ/စာကြောင်း cache အကုန်ဖျက်မလား? (History video တွေ မဖျက်ဘူး)")) return;
   for (const k of await idb.keys()) if (/^(t:|v:)/.test(String(k))) await idb.del(k);
   ttsCache.clear(); log("🧹 Cache ဖျက်ပြီး – နောက်တစ်ခါ အသံအသစ်ကနေ ပြန်လုပ်မယ်");
 };
 // ---------- v32 home ----------
-const HCOL = ["#7850c8", "#1e8c5a", "#d25a1e", "#3c5ab4", "#dc465a", "#1a6fe8"];
 async function renderHomeHist() {
   const box = $("homeHist"); if (!box) return;
   const ks = (await idb.keys()).filter((k) => String(k).startsWith("h:")).sort().reverse().slice(0, 3);
@@ -770,13 +782,7 @@ async function renderHomeHist() {
     r.querySelector(".av").style.background = HCOL[i % HCOL.length];
     r.querySelector("b").textContent = nm;
     r.querySelector("small").textContent = `${d.toLocaleDateString()} · ${(it.blob.size / 1048576).toFixed(1)} MB`;
-    r.querySelector("button").onclick = () => {
-      const url = URL.createObjectURL(it.blob), v = document.createElement("video");
-      v.src = url; v.controls = true; v.playsInline = true; v.autoplay = true; v.className = "show"; v.style.cssText = "width:100%;border-radius:12px;margin-bottom:8px";
-      const dl = document.createElement("a"); dl.className = "mbtn ghost2"; dl.href = url; dl.download = nm; dl.textContent = "⬇️ Download";
-      const wrap = document.createElement("div"); wrap.style.cssText = "display:flex;flex-direction:column;width:100%;gap:8px"; wrap.append(v, dl);
-      uiModal({ icon: "🎬", title: nm, ok: "ပိတ်မယ်", extra: wrap }).then(() => { v.pause(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
-    };
+    r.querySelector("button").onclick = () => playModal(it.blob, nm);
     box.appendChild(r);
   });
 }
