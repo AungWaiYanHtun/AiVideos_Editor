@@ -994,7 +994,7 @@ function blurRect() {
   const orig = new WeakMap(), origAttr = new WeakMap();
   const SKIP = "script,style,textarea,input,select,option,code,pre,#log,[translate=no],.notr";
   let lang = ["en","my","ru","es"].includes(localStorage.getItem("ry_lang")) ? localStorage.getItem("ry_lang") : "en", dict = {}, busy = false, timer = 0, fillProg = null;
-  const load = () => { try { dict = JSON.parse(localStorage.getItem("ry_i18n2_" + lang) || "{}"); } catch { dict = {}; } };
+  const load = () => { dict = (window.RYI18N && RYI18N[lang]) || {}; };
   const need = (s) => /\p{L}/u.test(s) && s.trim().length > 0 && s.length < 400;
   function collect() {
     const out = [];
@@ -1013,7 +1013,7 @@ function blurRect() {
     document.documentElement.lang = lang; document.documentElement.dir = RTL.includes(lang) ? "rtl" : "ltr";
     return [...miss];
   }
-  async function fill(miss) {
+  async function fill(miss) { return; /* v48: built-in dictionary, no AI */
     while (busy) await sleep(200);
     if (!miss.length || !keys().length) return;
     busy = true;
@@ -1048,7 +1048,7 @@ function blurRect() {
   async function applyNow() {
     obs.disconnect();
     const miss = paint();
-    if (miss.length && keys().length) {
+    if (false) {
       loader(true, "Loading... 0%");
       fillProg = (d, t) => loader(true, `Loading... ${Math.round((d / t) * 100)}%`);
       await fill(miss); fillProg = null;
@@ -1056,7 +1056,7 @@ function blurRect() {
     }
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
     const nat = (LANGS.find((x) => x[0] === lang) || LANGS[0])[2];
-    if (!keys().length && miss.length) toast("Gemini key ထည့်ပြီးမှ ဘာသာပြန်လို့ရမယ်", "err"); else toast("🌐 " + nat, "ok");
+    toast("🌐 " + nat, "ok");
   }
   async function pick() {
     let sel = lang;
