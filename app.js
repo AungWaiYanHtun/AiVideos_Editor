@@ -329,15 +329,20 @@ LISTEN to how each line is actually said in the original audio (shouting, crying
 Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful"), "spk": speaker label "A","B","C"... (the SAME person always gets the SAME label for the whole clip; different people get different labels – identify them by their voice), "age": "child","young","adult" or "old", "voice": very short English description of that speaker's natural voice (e.g. "deep husky middle-aged man", "soft high young girl")}.
 Only make a segment where a character ACTUALLY speaks – no segment during silence, music or action. "start"/"end" must be exactly when that line is heard. If one person talks for a long time, split it at their natural pauses into separate short segments with their real times.
 Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. Each "tr" must be speakable within its slot: at most about 3 Burmese words per second of the slot (a 3-second slot = about 9 words). Translate the MEANING correctly and naturally like a real Myanmar drama dub; never invent dialogue that is not said.`;
-  const reqBody = { contents: [{ parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } };
-  let res;
+  const reqBody = { contents: [{ parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 65536 } };
+  let arr, why = "";
   for (const m of [...new Set(["gemini-3.8-flash", "gemini-3.6-flash", $("textModel").value.trim()])]) {
-    try { res = await gemini(m, reqBody); log(`🧠 ${m} နဲ့ ရေးတယ်`); break; }
-    catch (e) { if (e.net || /location/.test(e.message)) throw e; log(`↪️ ${m} မရ – နောက် model`); if (m === $("textModel").value.trim()) throw e; }
+    let res;
+    try { res = await gemini(m, reqBody); }
+    catch (e) { if (e.net || /location/.test(e.message)) throw e; log(`↪️ ${m} မရ – နောက် model`); why = e.message; continue; }
+    const c = res.candidates?.[0];
+    const txt = (c?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
+    arr = parseArr(txt);
+    if (arr && arr.length) { log(`🧠 ${m} နဲ့ ရေးတယ်`); break; }
+    why = c?.finishReason || res.promptFeedback?.blockReason || "empty";
+    log(`↪️ ${m} အဖြေ မပြည့်စုံ (${why}) – နောက် model`); arr = null;
   }
-  const txt = res.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  let arr;
-  try { arr = JSON.parse(txt.replace(/^```json|```$/g, "").trim()); } catch (e) { throw new Error("AI အဖြေ မဖတ်နိုင်ဘူး၊ ထပ်စမ်းပါ"); }
+  if (!arr) throw new Error("AI အဖြေ မဖတ်နိုင်ဘူး (" + why + ")၊ ခဏနေ ထပ်စမ်းပါ");
   segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m"), emo: EMO[s.emo] ? s.emo : "normal", how: String(s.how || "").slice(0, 80), spk: MODE === "recap" ? "N" : String(s.spk || (s.g === "f" ? "F" : "M")).trim().slice(0, 3).toUpperCase(), age: ["child", "young", "adult", "old"].includes(s.age) ? s.age : "adult", voice: String(s.voice || "").slice(0, 60) }));
   segs.sort((a, b) => a.start - b.start);
   segs = splitLong(segs);
@@ -775,6 +780,16 @@ $("btnTTS").onclick = () => run(async () => {
   prog(100); log("✅ အသံဖိုင် ရပြီ");
 });
 
+// JSON array ကို အဖြေထဲက ရှာထုတ် – ပြတ်နေရင် နောက်ဆုံးပြည့်စုံတဲ့ item အထိ ယူ
+function parseArr(txt) {
+  let t = String(txt || "").replace(/```json|```/g, "").trim();
+  const a = t.indexOf("["); if (a < 0) return null; t = t.slice(a);
+  try { const v = JSON.parse(t.slice(0, t.lastIndexOf("]") + 1)); if (Array.isArray(v)) return v; } catch (e) {}
+  for (let i = t.lastIndexOf("}"); i > 0; i = t.lastIndexOf("}", i - 1)) {
+    try { const v = JSON.parse(t.slice(0, i + 1) + "]"); if (Array.isArray(v)) return v; } catch (e) {}
+  }
+  return null;
+}
 async function run(fn) {
   if (busy) return log("⏳ လုပ်နေတုန်းပါ၊ ခဏစောင့်ပါ");
   busy = true; document.querySelectorAll("button").forEach((b) => (b.disabled = true)); pill(true); prog(0);
