@@ -68,7 +68,8 @@
   <h2>🎬 1. Video ရွေး</h2>
   <label class="drop" for="file" id="dropLbl">📹 <b>Video ရွေးရန် နှိပ်ပါ</b><small>MP4 • ၃ မိနစ်အောက် အကောင်းဆုံး</small></label>
   <input type="file" id="file" accept="video/*" class="hidden">
-  <video id="preview" controls playsinline></video>
+  <div class="pwrap"><video id="preview" controls playsinline></video>
+    <div id="blurBox" class="hidden"><span>🫧 Drag</span><b id="bbH"></b></div></div>
   <p id="vinfo" class="small"></p>
   <div id="sourceBox">
     <p class="lbl">ဘာကနေ ဘာသာပြန်မလဲ</p>
@@ -138,6 +139,8 @@
     <button type="button" class="chip tog" data-cb="muteOrig" data-p="dub recap">🔇 မူရင်းအသံ ဖျောက်</button>
     <button type="button" class="chip tog" data-cb="followEmo" data-p="dub">🎭 မူရင်းအသံအတိုင်း (အော်/ငို/တိုး)</button>
   </div>
+  <div id="blurCtl" class="blurctl hidden"><label>Strength <input type="range" id="blurS" min="4" max="40" value="20"> <span id="blurSV">20</span></label>
+    <p class="small">💡 Video ပေါ်က 🫧 အကွက်ကို ဆွဲရွှေ့ပါ၊ ညာဘက်အောက်ထောင့်ကနေ အရွယ်ပြောင်းပါ။ စာတန်းက အဲ့အကွက်ထဲမှာ ပေါ်မယ်</p></div>
 </section>
 
 <section class="card" data-p="dub recap sub">
@@ -198,7 +201,7 @@
     <label>Blur နေရာ (အပေါ်ကနေ %) <input type="number" id="blurY" value="78" min="0" max="95"></label>
     <label>Blur အမြင့် % <input type="number" id="blurH" value="16" min="3" max="60"></label>
   </div>
-  <div class="hidden"><input type="checkbox" id="subOn" checked><input type="checkbox" id="blurOn"><input type="checkbox" id="mirror"><input type="checkbox" id="borderOn"><input type="checkbox" id="followEmo" checked><input type="checkbox" id="muteOrig" checked></div>
+  <div class="hidden"><input type="checkbox" id="subOn" checked><input type="checkbox" id="blurOn"><input type="checkbox" id="mirror"><input type="checkbox" id="borderOn"><input type="hidden" id="blurX" value="0"><input type="hidden" id="blurW" value="100"><input type="checkbox" id="followEmo" checked><input type="checkbox" id="muteOrig" checked></div>
   <label class="chk"><input type="checkbox" id="small720" checked> 720p အထိ ချုံ့မယ် (မြန်တယ်)</label>
   <button id="btnTranscribe" class="ghost">📝 စာသားအရင်ထုတ်ပြီး ပြင်မယ်</button>
   <details>

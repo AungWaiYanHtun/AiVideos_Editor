@@ -602,9 +602,8 @@ async function build(withVoice) {
 
   // blur band
   if ($("blurOn").checked) {
-    const by = Math.max(0, Math.min(95, +$("blurY").value || 78)) / 100;
-    const bh = Math.max(3, Math.min(60, +$("blurH").value || 16)) / 100;
-    vf.push(`${vlabel}split[vb0][vb1]`, `[vb1]crop=iw:ih*${bh}:0:ih*${by},boxblur=20:3[vbb]`, `[vb0][vbb]overlay=0:H*${by}[vblur]`);
+    const B = blurRect(), st = +$("blurS").value || 20;
+    vf.push(`${vlabel}split[vb0][vb1]`, `[vb1]crop=trunc(iw*${B.w}/2)*2:trunc(ih*${B.h}/2)*2:iw*${B.x}:ih*${B.y},boxblur=${Math.min(st, 40)}:2[vbb]`, `[vb0][vbb]overlay=W*${B.x}:H*${B.y}[vblur]`);
     vlabel = "[vblur]";
   }
   if ($("borderOn").checked) { vf.push(`${vlabel}drawbox=x=0:y=0:w=iw:h=ih:color=0x8b5cf6@1:t=16[vbd]`); vlabel = "[vbd]"; }
@@ -616,7 +615,8 @@ async function build(withVoice) {
       const p = await subPng(s.tr, vW || 720);
       await ff.writeFile(`s${i}.png`, p.data);
       args.push("-i", `s${i}.png`);
-      const yexpr = $("subPos").value === "top" ? `H*0.05` : `H-h-H*0.05`;
+      const B = blurRect();
+      const yexpr = $("blurOn").checked ? `H*${B.y}+(H*${B.h}-h)/2` : $("subPos").value === "top" ? `H*0.05` : `H-h-H*0.05`;
       const out = `[vs${i}]`;
       vf.push(`${vlabel}[${idx}:v]overlay=(W-w)/2:${yexpr}:enable='between(t,${s.start.toFixed(2)},${s.end.toFixed(2)})'${out}`);
       vlabel = out; idx++;
@@ -745,3 +745,36 @@ async function run(fn) {
 }
 function fmt(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
 route();
+
+// ---------- draggable blur box ----------
+function blurRect() {
+  const c = (v, a, b) => Math.max(a, Math.min(b, v));
+  const y = c(+$("blurY").value || 78, 0, 97) / 100, h = c(+$("blurH").value || 16, 3, 100) / 100;
+  const x = c(+$("blurX").value || 0, 0, 97) / 100, w = c(+$("blurW").value || 100, 5, 100) / 100;
+  return { x, y: Math.min(y, 1 - h), w: Math.min(w, 1 - x), h };
+}
+(function () {
+  const box = $("blurBox"), v = $("preview"), hd = $("bbH");
+  ["blurY", "blurH", "blurX", "blurW", "blurS"].forEach((k) => { const sv = localStorage.getItem("dm_" + k); if (sv) $(k).value = sv; });
+  $("blurSV").textContent = $("blurS").value;
+  $("blurS").oninput = () => { $("blurSV").textContent = $("blurS").value; localStorage.setItem("dm_blurS", $("blurS").value); box.style.backdropFilter = `blur(${$("blurS").value / 3}px)`; };
+  const place = () => { const B = blurRect(); Object.assign(box.style, { left: B.x * 100 + "%", top: B.y * 100 + "%", width: B.w * 100 + "%", height: B.h * 100 + "%", backdropFilter: `blur(${$("blurS").value / 3}px)` }); };
+  const show = () => { const on = $("blurOn").checked && v.classList.contains("show"); box.classList.toggle("hidden", !on); $("blurCtl").classList.toggle("hidden", !$("blurOn").checked); if (on) place(); };
+  const save = () => ["blurY", "blurH", "blurX", "blurW"].forEach((k) => localStorage.setItem("dm_" + k, $(k).value));
+  let drag = null;
+  const start = (mode) => (e) => { e.preventDefault(); e.stopPropagation(); const r = v.getBoundingClientRect(), B = blurRect(); drag = { mode, r, B, sx: e.clientX, sy: e.clientY }; box.setPointerCapture?.(e.pointerId); };
+  box.addEventListener("pointerdown", start("move")); hd.addEventListener("pointerdown", start("size"));
+  box.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = (e.clientX - drag.sx) / drag.r.width, dy = (e.clientY - drag.sy) / drag.r.height, B = drag.B;
+    if (drag.mode === "move") { $("blurX").value = (Math.max(0, Math.min(1 - B.w, B.x + dx)) * 100).toFixed(1); $("blurY").value = (Math.max(0, Math.min(1 - B.h, B.y + dy)) * 100).toFixed(1); }
+    else { $("blurW").value = (Math.max(0.05, Math.min(1 - B.x, B.w + dx)) * 100).toFixed(1); $("blurH").value = (Math.max(0.03, Math.min(1 - B.y, B.h + dy)) * 100).toFixed(1); }
+    place();
+  });
+  const end = () => { if (drag) { drag = null; save(); } };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+  ["blurY", "blurH"].forEach((k) => $(k).addEventListener("input", place));
+  v.addEventListener("loadedmetadata", show);
+  document.addEventListener("click", (e) => { if (e.target.closest(".chip.tog")) setTimeout(show, 0); });
+  show();
+})();
