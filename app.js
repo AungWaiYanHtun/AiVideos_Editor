@@ -51,6 +51,7 @@ function renderKeys(blank) {
     box.appendChild(row);
   });
   const live = ks.filter((k) => !Object.keys(deadKeys).some((m) => /tts/.test(m) && deadKeys[m].has(k)));
+  if ($("kCount")) $("kCount").textContent = ks.length;
   $("keyStat").textContent = ks.length ? `Key ${ks.length} ခု · အသံအတွက် ကျန် ${live.length} ခု · limit ပြည့်ရင် နောက် key ကို အလိုလိုပြောင်းမယ် (မနက်ဖြန် နေ့လည် 2:30 ပြန်ပြည့်)` : "Key မရှိသေးဘူး";
 }
 function syncKeys() {
@@ -159,17 +160,18 @@ document.querySelectorAll(".chip.tog").forEach((c) => (c.onclick = () => { const
 
 // ---------- pages ----------
 let MODE = "home";
-const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings" };
+const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings", hist: "မှတ်တမ်း" };
 function openMenu(o) { $("drawer").classList.toggle("open", o); $("shade").classList.toggle("hidden", !o); }
 $("menuBtn").onclick = () => openMenu(true);
 $("shade").onclick = () => openMenu(false);
 function route() {
   MODE = (location.hash || "#home").slice(1);
   if (!TITLES.hasOwnProperty(MODE)) MODE = "home";
-  if (MODE !== "home" && MODE !== "settings" && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
+  if (!["home", "settings", "hist"].includes(MODE) && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
   document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE)));
   document.querySelectorAll("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + MODE));
   $("pageTitle").textContent = TITLES[MODE];
+  document.querySelectorAll(".bnav a").forEach((x) => x.classList.toggle("on", x.dataset.n === MODE || (x.dataset.n === "home" && !["hist", "settings"].includes(MODE))));
   const recap = MODE === "recap";
   $("recapBox").classList.toggle("hidden", !recap);
   $("sourceBox").classList.toggle("hidden", recap);
@@ -731,6 +733,7 @@ async function build(withVoice) {
 }
 // ---------- History ----------
 async function renderHist() {
+  renderHomeHist();
   const box = $("hist"); if (!box) return;
   const ks = (await idb.keys()).filter((k) => String(k).startsWith("h:")).sort().reverse();
   box.innerHTML = ks.length ? "" : "<p class='muted'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>";
@@ -752,6 +755,41 @@ $("clearCache").onclick = async () => {
   for (const k of await idb.keys()) if (/^(t:|v:)/.test(String(k))) await idb.del(k);
   ttsCache.clear(); log("🧹 Cache ဖျက်ပြီး – နောက်တစ်ခါ အသံအသစ်ကနေ ပြန်လုပ်မယ်");
 };
+// ---------- v32 home ----------
+const HCOL = ["#7850c8", "#1e8c5a", "#d25a1e", "#3c5ab4", "#dc465a", "#1a6fe8"];
+async function renderHomeHist() {
+  const box = $("homeHist"); if (!box) return;
+  const ks = (await idb.keys()).filter((k) => String(k).startsWith("h:")).sort().reverse().slice(0, 3);
+  box.innerHTML = ks.length ? "" : "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>";
+  ks.forEach(async (k, i) => {
+    const it = await idb.get(k); if (!it) return;
+    const r = document.createElement("div"); r.className = "hh";
+    const nm = String(it.name || "video"), d = new Date(+k.slice(2));
+    r.innerHTML = `<span class="av"></span><span class="tx"><b></b><small></small></span><button type="button">ကြည့်</button>`;
+    r.querySelector(".av").textContent = (nm.replace(/^recapyoon[_-]?/i, "")[0] || "V").toUpperCase();
+    r.querySelector(".av").style.background = HCOL[i % HCOL.length];
+    r.querySelector("b").textContent = nm;
+    r.querySelector("small").textContent = `${d.toLocaleDateString()} · ${(it.blob.size / 1048576).toFixed(1)} MB`;
+    r.querySelector("button").onclick = () => {
+      const url = URL.createObjectURL(it.blob), v = document.createElement("video");
+      v.src = url; v.controls = true; v.playsInline = true; v.autoplay = true; v.className = "show"; v.style.cssText = "width:100%;border-radius:12px;margin-bottom:8px";
+      const dl = document.createElement("a"); dl.className = "mbtn ghost2"; dl.href = url; dl.download = nm; dl.textContent = "⬇️ Download";
+      const wrap = document.createElement("div"); wrap.style.cssText = "display:flex;flex-direction:column;width:100%;gap:8px"; wrap.append(v, dl);
+      uiModal({ icon: "🎬", title: nm, ok: "ပိတ်မယ်", extra: wrap }).then(() => { v.pause(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
+    };
+    box.appendChild(r);
+  });
+}
+{
+  let F = "all";
+  const apply = () => {
+    const q = ($("hSearch")?.value || "").trim().toLowerCase();
+    document.querySelectorAll("#fTiles .ft").forEach((t) => t.classList.toggle("off", !((F === "all" || t.dataset.cat === F) && (!q || t.dataset.k.toLowerCase().includes(q)))));
+  };
+  document.querySelectorAll("#hChips .hc").forEach((c) => (c.onclick = () => { F = c.dataset.f; document.querySelectorAll("#hChips .hc").forEach((x) => x.classList.toggle("on", x === c)); apply(); }));
+  if ($("hSearch")) $("hSearch").oninput = apply;
+  document.querySelectorAll('#fTiles .ft[data-blur]').forEach((t) => t.addEventListener("click", () => setTimeout(() => { const cb = $("blurOn"); if (cb && !cb.checked) { cb.checked = true; cb.onchange?.(); syncChips(); } }, 50)));
+}
 renderHist();
 $("btnDub").onclick = () => run(() => build(true));
 $("btnSubVid").onclick = () => run(() => { if (!$("subOn").checked) $("subOn").checked = true; return build(false); });

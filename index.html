@@ -8,15 +8,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#7c3aed">
+<meta name="theme-color" content="#fdf3ec">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body>
-<div class="topbar">
-  <button id="menuBtn" class="iconbtn" aria-label="Menu">☰</button>
-  <span class="brand">🎬 RecapYoon</span>
+<div class="tgbar">
+  <button id="menuBtn" class="iconbtn hidden" aria-label="Menu">☰</button>
+  <a href="#home" class="brand">♥ RecapYoon ♥</a>
   <span id="pageTitle" class="ptitle"></span>
+  <a href="#settings" class="kpill"><i>G</i><b id="kCount">0</b>&nbsp;key</a>
 </div>
 <div id="shade" class="hidden"></div>
 <nav id="drawer">
@@ -30,16 +31,26 @@
 </nav>
 <main>
 
-<section class="card" data-p="home">
-  <h2>မင်္ဂလာပါ 👋</h2>
-  <p class="small">ကိုယ့် Gemini key နဲ့ အခမဲ့သုံးလို့ရတဲ့ AI video tools။ အားလုံး ဖုန်းထဲမှာပဲ လုပ်တယ်။</p>
-  <div class="tiles">
-    <a class="tile" href="#dub"><b>🎙️</b>အသံဘာသာပြန်<small>Video ကို မြန်မာလို ပြန်အသံသွင်း</small></a>
-    <a class="tile" href="#recap"><b>🎬</b>Movie Recap<small>ဇာတ်လမ်းအကျဉ်း ပြောပြ video</small></a>
-    <a class="tile" href="#sub"><b>💬</b>စာတန်းထိုး<small>မြန်မာစာတန်း / SRT</small></a>
-    <a class="tile" href="#tts"><b>🗣️</b>စာ → အသံ<small>စာရိုက်ရင် အသံဖိုင်ထွက်</small></a>
+<section class="homeP" data-p="home">
+  <label class="hsearch"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="hSearch" placeholder="ရှာရန်…" autocomplete="off"></label>
+  <div class="hchips" id="hChips">
+    <button type="button" class="hc on" data-f="all">All</button>
+    <button type="button" class="hc" data-f="voice">အသံ</button>
+    <button type="button" class="hc" data-f="video">Video</button>
+    <button type="button" class="hc" data-f="text">စာတန်း</button>
+    <button type="button" class="hc" data-f="set">Settings</button>
   </div>
-  <a class="tile wide" href="#settings">⚙️ Key မထည့်ရသေးရင် ဒီမှာအရင်ထည့်ပါ</a>
+  <div class="ftiles" id="fTiles">
+    <a class="ft" href="#dub" data-cat="voice" data-k="အသံဘာသာပြန် ဗီဒီယိုကို မြန်မာအသံပြောင်း dub dubbing voice translate" style="--c:#1a6fe8"><i>Dub</i><em>ဖွင့်</em><b>အသံဘာသာပြန်</b><small>ဗီဒီယိုကို မြန်မာအသံပြောင်း</small></a>
+    <a class="ft" href="#recap" data-cat="video" data-k="Recap ဇာတ်လမ်းအကျဉ်း ပြော recap movie story" style="--c:#1e965f"><i>RC</i><em>ဖွင့်</em><b>Recap</b><small>ဇာတ်လမ်းအကျဉ်း ပြော</small></a>
+    <a class="ft" href="#sub" data-cat="text" data-k="စာတန်းထိုး မြန်မာစာတန်း ထည့် subtitle srt" style="--c:#e6782a"><i>Sub</i><em>ဖွင့်</em><b>စာတန်းထိုး</b><small>မြန်မာစာတန်း ထည့်</small></a>
+    <a class="ft" href="#tts" data-cat="voice" data-k="အသံဖတ် စာကို အသံဖတ်ပေး tts text speech" style="--c:#9650d2"><i>TTS</i><em>ဖွင့်</em><b>အသံဖတ်</b><small>စာကို အသံဖတ်ပေး</small></a>
+    <a class="ft" href="#sub" data-cat="video" data-k="စာဖျောက် မူရင်းစာတန်း ဖုံး blur hide" data-blur="1" style="--c:#3c5ab4"><i>Blur</i><em>ဖွင့်</em><b>စာဖျောက်</b><small>မူရင်းစာတန်း ဖုံး</small></a>
+    <a class="ft" href="#settings" data-cat="set" data-k="API Key Gemini key ထည့်/စစ် key api settings gemini" style="--c:#dc465a"><i>Key</i><em>ဖွင့်</em><b>API Key</b><small>Gemini key ထည့်/စစ်</small></a>
+  </div>
+  <h3 class="feat"><span>★</span> မကြာသေးခင်က</h3>
+  <div id="homeHist"></div>
+  <a href="#dub" class="fab" aria-label="New">+</a>
 </section>
 
 <section class="card" data-p="settings">
@@ -107,7 +118,7 @@
     <div class="chips" id="femaleChips"></div>
   </div>
   <div id="edgeBox" class="hidden">
-    <p class="small">👨 Thiha နဲ့ 👩 Nilar – မြန်ပြီး limit မရှိ (Settings မှာ Worker URL လိုတယ်)</p>
+    <p class="small">👨 Thiha နဲ့ 👩 Nilar – အသံဖတ်တာ limit မရှိ။ စာထုတ်/ဘာသာပြန်တာကတော့ Gemini key သုံးတယ်</p>
     <label>🏃 အမြန်နှုန်း <input type="range" id="edgeRate" min="-30" max="60" value="10"> <span id="edgeRateV">+10%</span></label>
     <label>🎚️ Pitch <input type="range" id="edgePitch" min="-20" max="20" value="0"> <span id="edgePitchV">+0Hz</span></label>
     <div class="rlbl"><span>နိမ့်</span><span>ပုံမှန်</span><span>မြင့်</span></div>
@@ -156,8 +167,8 @@
   </details>
 </section>
 
-<section class="card histCard" data-p="dub recap sub">
-  <h2 class="histH">📜 History</h2>
+<section class="card histCard" data-p="dub recap sub hist">
+  <h2 class="histH">📜 မှတ်တမ်း</h2>
   <div id="hist"></div>
   <button type="button" id="clearCache" class="ghost">🧹 သိမ်းထားတဲ့ အသံ cache ဖျက်</button>
 </section>
@@ -201,7 +212,7 @@
     <label>Blur နေရာ (အပေါ်ကနေ %) <input type="number" id="blurY" value="78" min="0" max="95"></label>
     <label>Blur အမြင့် % <input type="number" id="blurH" value="16" min="3" max="60"></label>
   </div>
-  <div class="hidden"><input type="checkbox" id="subOn" checked><input type="checkbox" id="blurOn"><input type="checkbox" id="mirror"><input type="checkbox" id="borderOn"><input type="hidden" id="blurX" value="0"><input type="hidden" id="blurW" value="100"><input type="checkbox" id="followEmo" checked><input type="checkbox" id="muteOrig" checked></div>
+  <div class="hidden"><input type="checkbox" id="subOn"><input type="checkbox" id="blurOn"><input type="checkbox" id="mirror"><input type="checkbox" id="borderOn"><input type="hidden" id="blurX" value="0"><input type="hidden" id="blurW" value="100"><input type="checkbox" id="followEmo"><input type="checkbox" id="muteOrig"></div>
   <label class="chk"><input type="checkbox" id="small720" checked> 720p အထိ ချုံ့မယ် (မြန်တယ်)</label>
   <button id="btnTranscribe" class="ghost">📝 စာသားအရင်ထုတ်ပြီး ပြင်မယ်</button>
   <details>
@@ -215,6 +226,11 @@
 </details>
 
 <p class="foot" data-p="home dub recap sub">ကိုယ့်မှာ မူပိုင်ခွင့်ရှိတဲ့ video တွေကိုပဲ သုံးပါ။ အားလုံး ဖုန်း browser ထဲမှာပဲ လုပ်တာမို့ video ရှည်ရင် ကြာနိုင်ပါတယ်။</p>
+<nav class="bnav">
+  <a href="#home" data-n="home"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>ပင်မ</a>
+  <a href="#hist" data-n="hist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>မှတ်တမ်း</a>
+  <a href="#settings" data-n="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>ဆက်တင်</a>
+</nav>
 </main>
 <script type="module" src="app.js"></script>
 <button id="installBtn" class="hidden" style="position:fixed;right:14px;bottom:14px;z-index:99">📲 App အဖြစ်ထည့်မယ်</button>
