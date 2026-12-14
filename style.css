@@ -216,3 +216,40 @@ details.adv summary,#segBox summary{color:#5d4f49}
 .modal h3{color:var(--ink)!important}.modal p{color:#6b5a52!important}
 .mbtn{background:var(--blue)!important}.mbtn.ghost2{background:var(--peach)!important;color:#6b5249!important;border:0!important}
 #fpill{background:#ffffffee!important;color:var(--ink)!important;border-color:var(--line)!important}#fpill b{color:var(--blue)!important}
+/* v33: compact */
+body{font-size:14px;line-height:1.55}
+.tgbar{padding:6px 12px}
+.tgbar .brand{font-size:18px}
+.kpill{font-size:12px;padding:3px 9px 3px 3px;gap:4px}
+.kpill i{width:20px;height:20px;font-size:10px;border-width:1.5px}
+.hsearch{padding:0 14px;margin:4px 0 8px}
+.hsearch svg{width:17px;height:17px}
+.hsearch input{padding:7px 0!important;font-size:13px!important}
+.hchips{gap:6px;margin-bottom:10px}
+.hc{padding:4px 13px;font-size:12.5px}
+.ftiles{gap:8px}
+.ft{border-radius:16px;padding:10px 10px 10px 13px}
+.ft::before{width:4px;top:12px;bottom:12px}
+.ft i{width:32px;height:32px;font-size:10.5px}
+.ft em{top:13px;right:8px;font-size:11px;padding:2px 10px}
+.ft b{margin-top:6px;font-size:14px;line-height:1.45}
+.ft small{font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feat{font-size:14.5px;margin:14px 2px 2px}
+.hh{gap:10px;padding:8px 0}
+.hh .av{width:38px;height:38px;font-size:16px}
+.hh .tx b{font-size:13.5px}.hh .tx small{font-size:11px}
+.hh button{padding:4px 12px;font-size:12px}
+.fab{width:46px;height:46px;font-size:26px;line-height:44px;right:14px;bottom:74px}
+.bnav{bottom:8px;left:8px;right:8px;padding:4px;border-radius:24px}
+.bnav a{font-size:11px;padding:4px 0 3px;border-radius:20px}
+.bnav svg{width:19px;height:19px}
+body{padding-bottom:76px}
+#installBtn{bottom:74px!important;font-size:12px;padding:7px 10px}
+#fpill{bottom:70px}
+h2{font-size:15px}
+.card{padding:12px;border-radius:16px}
+button{font-size:13.5px;padding:9px 12px}
+button.big{padding:11px;font-size:14.5px}
+.chips .chip{padding:5px 10px;font-size:12px}
+label{font-size:13px}
+input,select,textarea{font-size:14px;padding:7px}
