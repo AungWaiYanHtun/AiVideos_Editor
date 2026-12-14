@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RecapYoon – AI Video Recap &amp; Dubbing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Dancing+Script:wght@700&family=Caveat:wght@700&family=Playfair+Display:ital,wght@0,700;1,700&family=Nunito:wght@600;800&family=Comic+Neue:wght@700&family=Pacifico&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#fdf3ec">
@@ -14,16 +14,28 @@
 </head>
 <body>
 <script>
-window.RYS={themes:{classic:["#fdf3ec","#fae1d0","#19192a","#96827a","#eedfd5","#ffffff","#fff8f3",0],day:["#eef3ff","#e1e9fb","#141a2e","#7b84a0","#dbe3f5","#ffffff","#f6f8ff",0],night:["#0d0f1f","#1f2340","#eef0ff","#9aa0c8","#262b4d","#171a33","#1d2140",1],ocean:["#06262a","#0f3b40","#e6fbfb","#8cc3c3","#164a50","#0c3236","#103c41",1]},
+window.RYS={themes:{
+classic:["Classic","#fdf3ec","#fae1d0","#19192a","#96827a","#eedfd5","#ffffff","#fff8f3",0],
+day:["Day","#eef3ff","#e1e9fb","#141a2e","#7b84a0","#dbe3f5","#ffffff","#f6f8ff",0],
+night:["Night","#0d0f1f","#1f2340","#eef0ff","#9aa0c8","#262b4d","#171a33","#1d2140",1],
+ocean:["Ocean","#06262a","#0f3b40","#e6fbfb","#8cc3c3","#164a50","#0c3236","#103c41",1],
+rose:["Rose","#fff0f4","#ffdbe5","#2a1520","#a07888","#f6d5df","#ffffff","#fff6f8",0],
+mint:["Mint","#ecfbf4","#d3f3e4","#10261c","#6d9783","#cdeedd","#ffffff","#f4fdf8",0],
+lavender:["Lavender","#f4f0ff","#e5dcff","#1e1733","#8a7fae","#e0d7fb","#ffffff","#f9f7ff",0],
+sand:["Sand","#f7f1e3","#ece0c4","#2b2416","#9a8a66","#e6dbc0","#fffdf7","#fbf7ec",0],
+forest:["Forest","#0c1f16","#173526","#e6f6ec","#8fb8a0","#1f4030","#122a1e","#163325",1],
+sunset:["Sunset","#2a1020","#4a1d33","#ffeef3","#d49aae","#5a2540","#3a1529","#431a30",1],
+coffee:["Coffee","#1f1611","#33251c","#f6ebe2","#b9a08c","#403025","#2a1e17","#30231a",1],
+amoled:["AMOLED","#000000","#141414","#f2f2f2","#8f8f8f","#222222","#0b0b0b","#111111",1]},
+decos:{none:"RecapYoon",heart:"♥ RecapYoon ♥",star:"✦ RecapYoon ✦",royal:"꧁ RecapYoon ꧂",crown:"♛ RecapYoon ♛",flower:"✿ RecapYoon ✿",sparkle:"✨ RecapYoon ✨",bracket:"〖 RecapYoon 〗",corner:"『 RecapYoon 』",shoot:"★彡 RecapYoon 彡★",dots:"•°• RecapYoon •°•",wave:"〜 RecapYoon 〜",music:"♪ RecapYoon ♪",moon:"☾ RecapYoon ☽"},
 apply:function(){var s=localStorage,r=document.documentElement,t=this.themes[s.getItem("ry_theme")||"classic"]||this.themes.classic,a=s.getItem("ry_accent")||"#1a6fe8";
-["--bg","--peach","--ink","--mut","--line","--card","--soft"].forEach(function(k,i){r.style.setProperty(k,t[i])});
+["--bg","--peach","--ink","--mut","--line","--card","--soft"].forEach(function(k,i){r.style.setProperty(k,t[i+1])});
 r.style.setProperty("--blue",a);r.style.setProperty("--pick",a+"26");
-document.body.classList.toggle("dark",!!t[7]);
+document.body.classList.toggle("dark",!!t[8]);
 document.body.dataset.font=s.getItem("ry_font")||"normal";
-document.body.style.zoom={small:.9,def:1,large:1.1}[s.getItem("ry_size")||"def"];
-var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t[0];
-var b=document.querySelector(".tgbar .brand"),d=s.getItem("ry_deco")||"heart";
-if(b)b.textContent={none:"RecapYoon",royal:"꧁ RecapYoon ꧂",heart:"♥ RecapYoon ♥",star:"✦ RecapYoon ✦"}[d];}};
+document.body.style.zoom={xs:.82,small:.9,def:1,large:1.1,xl:1.2}[s.getItem("ry_size")||"def"]||1;
+var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t[1];
+var b=document.querySelector(".tgbar .brand");if(b)b.textContent=this.decos[s.getItem("ry_deco")||"heart"]||this.decos.heart;}};
 </script>
 <div class="tgbar">
   <button id="menuBtn" class="iconbtn hidden" aria-label="Menu">☰</button>
@@ -83,32 +95,17 @@ if(b)b.textContent={none:"RecapYoon",royal:"꧁ RecapYoon ꧂",heart:"♥ RecapY
 <section class="aps" data-p="appset">
   <div class="aphead"><a href="#profile" class="apback">←</a><b>Settings</b></div>
   <p class="aplbl">Themes</p>
-  <div class="aprow" id="apTheme">
-    <button type="button" data-v="classic" class="apt" style="--a:#fdf3ec;--b:#fff;--c:#1a6fe8"><i></i><i></i><u></u><span>Classic</span></button>
-    <button type="button" data-v="day" class="apt" style="--a:#e6eeff;--b:#fff;--c:#5b6cf0"><i></i><i></i><u></u><span>Day</span></button>
-    <button type="button" data-v="night" class="apt" style="--a:#0d0f1f;--b:#262b4d;--c:#6d7cff"><i></i><i></i><u></u><span>Night</span></button>
-    <button type="button" data-v="ocean" class="apt" style="--a:#06262a;--b:#164a50;--c:#2dd4bf"><i></i><i></i><u></u><span>Ocean</span></button>
-  </div>
+  <div class="aprow" id="apTheme"></div>
   <p class="aplbl">Font</p>
-  <div class="aprow" id="apFont">
-    <button type="button" data-v="normal" class="apf"><b>Aa</b><span>Normal</span></button>
-    <button type="button" data-v="script" class="apf"><b style="font-family:'Dancing Script',cursive">Aa</b><span>Script</span></button>
-    <button type="button" data-v="bi" class="apf"><b style="font-style:italic;font-weight:900">Aa</b><span>Bold Italic</span></button>
-    <button type="button" data-v="bold" class="apf"><b style="font-weight:900">Aa</b><span>Bold</span></button>
-  </div>
+  <div class="aprow" id="apFont"></div>
   <p class="aplbl">Title decoration</p>
-  <div class="aprow" id="apDeco">
-    <button type="button" data-v="none" class="apd"><b>RecapYoon</b><span>None</span></button>
-    <button type="button" data-v="royal" class="apd"><b>꧁ RY ꧂</b><span>Royal</span></button>
-    <button type="button" data-v="heart" class="apd"><b>♥ RY ♥</b><span>Heart</span></button>
-    <button type="button" data-v="star" class="apd"><b>✦ RY ✦</b><span>Star</span></button>
-  </div>
+  <div class="aprow" id="apDeco"></div>
   <p class="aplbl">Appearance</p>
   <div class="apbox">
     <p class="apsub">Accent color</p>
     <div class="apcol" id="apAcc"></div>
     <p class="apsub">Text size</p>
-    <div class="apseg" id="apSize"><button type="button" data-v="small">Small</button><button type="button" data-v="def">Default</button><button type="button" data-v="large">Large</button></div>
+    <div class="apseg" id="apSize"><button type="button" data-v="xs">XS</button><button type="button" data-v="small">Small</button><button type="button" data-v="def">Default</button><button type="button" data-v="large">Large</button><button type="button" data-v="xl">XL</button></div>
   </div>
   <div class="prows aprows">
     <a href="#settings"><i style="background:#f0aa28">G</i><span>Gemini API Keys</span><em>›</em></a>

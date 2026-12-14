@@ -970,11 +970,15 @@ function blurRect() {
   paint();
 })();
 
-// ---------- v42 App Settings ----------
+// ---------- v43 App Settings ----------
 (function () {
-  const ACC = ["#16a34a", "#1a6fe8", "#8b3dff", "#f97316", "#ec4899", "#ef3a2f", "#0ea5b7", "#d4a00a"];
-  const box = $("apAcc");
-  ACC.forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.dataset.v = c; b.style.background = c; box.appendChild(b); });
+  const ACC = ["#16a34a", "#22c55e", "#1a6fe8", "#0ea5e9", "#4f46e5", "#8b3dff", "#c026d3", "#ec4899", "#f43f5e", "#ef3a2f", "#f97316", "#f59e0b", "#d4a00a", "#84cc16", "#0ea5b7", "#14b8a6", "#64748b", "#a16207"];
+  const FONTS = [["normal", "Normal", ""], ["bold", "Bold", "font-weight:900"], ["bi", "Bold Italic", "font-style:italic;font-weight:900"], ["script", "Script", "font-family:'Dancing Script',cursive"], ["hand", "Hand", "font-family:Caveat,cursive"], ["pacifico", "Pacifico", "font-family:Pacifico,cursive;font-size:18px"], ["elegant", "Elegant", "font-family:'Playfair Display',serif"], ["eitalic", "Elegant Italic", "font-family:'Playfair Display',serif;font-style:italic"], ["serif", "Serif", "font-family:Georgia,serif"], ["round", "Rounded", "font-family:Nunito,sans-serif;font-weight:800"], ["comic", "Comic", "font-family:'Comic Neue',cursive"], ["mono", "Mono", "font-family:monospace"]];
+  const mk = (box, v, html, cls, style) => { const b = document.createElement("button"); b.type = "button"; b.dataset.v = v; b.className = cls; if (style) b.setAttribute("style", style); b.innerHTML = html; box.appendChild(b); return b; };
+  for (const [k, t] of Object.entries(RYS.themes)) mk($("apTheme"), k, `<i></i><i></i><u></u><span>${t[0]}</span>`, "apt", `--a:${t[1]};--b:${t[8] ? t[5] : t[6]};--c:${t[8] ? "#9aa6ff" : "#1a6fe8"}`);
+  for (const [k, n, st] of FONTS) mk($("apFont"), k, `<b style="${st}">Aa</b><span>${n}</span>`, "apf");
+  for (const [k, t] of Object.entries(RYS.decos)) mk($("apDeco"), k, `<b></b><span>${k[0].toUpperCase() + k.slice(1)}</span>`, "apd").querySelector("b").textContent = t.replace("RecapYoon", "RY");
+  ACC.forEach((c) => mk($("apAcc"), c, "", "", "background:" + c));
   const groups = [["apTheme", "ry_theme", "classic"], ["apFont", "ry_font", "normal"], ["apDeco", "ry_deco", "heart"], ["apAcc", "ry_accent", "#1a6fe8"], ["apSize", "ry_size", "def"]];
   const mark = () => groups.forEach(([id, k, d]) => { const v = localStorage.getItem(k) || d; $(id).querySelectorAll("button").forEach((b) => b.classList.toggle("sel", b.dataset.v === v)); });
   groups.forEach(([id, k]) => $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { localStorage.setItem(k, b.dataset.v); RYS.apply(); mark(); })));

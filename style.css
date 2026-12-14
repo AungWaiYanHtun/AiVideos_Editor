@@ -342,3 +342,22 @@ body[data-font=bold] *,body[data-font=bi] *{font-weight:inherit}
 .apseg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .apseg button{width:100%!important;margin:0!important;padding:7px 0!important;border-radius:12px!important;background:transparent!important;color:var(--ink)!important;font-size:13px!important;font-weight:700}
 .apseg button.sel{background:var(--pick)!important;color:var(--blue)!important}
+/* v43 more options */
+.aprow .apt{background:var(--a)!important;border-color:var(--line)!important}
+.aprow .apt.sel{border-color:var(--blue)!important}
+.apt span{color:var(--mut)!important}.apt.sel span{color:var(--blue)!important}
+.aprow{gap:8px;padding:2px 2px 4px}
+.aprow button{flex:0 0 76px!important;min-width:76px}
+.apd b{font-size:12px}
+.apseg{grid-template-columns:repeat(5,1fr)!important}
+.apseg button{font-size:12px!important}
+.aprows{margin-bottom:80px}
+body[data-font=hand]{font-family:Caveat,"Noto Sans Myanmar",cursive;font-size:1.08em}
+body[data-font=pacifico]{font-family:Pacifico,"Noto Sans Myanmar",cursive}
+body[data-font=elegant]{font-family:"Playfair Display","Noto Sans Myanmar",serif}
+body[data-font=eitalic]{font-family:"Playfair Display","Noto Sans Myanmar",serif;font-style:italic}
+body[data-font=serif]{font-family:Georgia,"Noto Sans Myanmar",serif}
+body[data-font=round]{font-family:Nunito,"Noto Sans Myanmar",sans-serif}
+body[data-font=comic]{font-family:"Comic Neue","Noto Sans Myanmar",cursive}
+body[data-font=mono]{font-family:ui-monospace,monospace,"Noto Sans Myanmar"}
+body:not([data-font=normal]) button,body:not([data-font=normal]) input,body:not([data-font=normal]) select,body:not([data-font=normal]) textarea{font-family:inherit}
