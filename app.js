@@ -391,9 +391,9 @@ const ttsCache = new Map(); // ရပြီးသားအသံ သိမ်း
 async function tts(seg) {
   const e = $("engine").value;
   const k = [e, seg.spk, seg.age, seg.voice, e === "edge" ? $("edgeRate").value + "/" + $("edgePitch").value : voiceFor(seg), $("style").value, $("followEmo").checked, seg.emo, seg.how, seg.tr].join("|");
-  if (ttsCache.has(k) && !ttsCache.get(k).g && ttsCache.get(k).ext !== "mp3") return ttsCache.get(k);
+  if (ttsCache.has(k) && !ttsCache.get(k).g && (ttsCache.get(k).ext !== "mp3" || ttsCache.get(k).e)) return ttsCache.get(k);
   const saved = await idb.get("t:" + k);
-  if (saved && saved.wav && !saved.g && saved.ext !== "mp3") { ttsCache.set(k, saved); return saved; }
+  if (saved && saved.wav && !saved.g && (saved.ext !== "mp3" || saved.e)) { ttsCache.set(k, saved); return saved; }
   let r;
   if (e === "edge") r = await edgeTts(seg);
   else {
@@ -404,7 +404,7 @@ async function tts(seg) {
       try { r = await edgeTts(seg); } catch (e2) { log("⏸️ Gemini limit ပြည့်လို့ ရပ်ထားတယ် – ရပြီးသားအသံတွေ သိမ်းထားတယ်။ Key အသစ်ထည့် (သို့) 2:30 PM နောက်မှ 🚀 ပြန်နှိပ်ရင် ကျန်တာပဲ ဆက်လုပ်မယ်"); throw er; }
     }
   }
-  if (!r.g && r.ext !== "mp3") { ttsCache.set(k, r); idb.set("t:" + k, r); }
+  if (!r.g && (r.ext !== "mp3" || r.e)) { ttsCache.set(k, r); idb.set("t:" + k, r); }
   return r;
 }
 let actx = null;
@@ -416,7 +416,7 @@ async function mp3Duration(u8) {
 let edgeWarned = false;
 async function edgeTts(seg) {
   const base = $("edgeUrl").value.trim().replace(/\/+$/, "");
-  if (!base) throw new Error("Edge Worker URL အရင်ထည့်ပါ (Key အကွက်အောက်မှာ)");
+  const eps = [...(/^https?:/.test(location.protocol) ? [location.origin + "/api/tts"] : []), ...(base ? [base + "/tts"] : [])];
   const t = seg.tr;
   let rate = +$("edgeRate").value, pitch = +$("edgePitch").value, vol = 0;
   if (/[!！]/.test(t)) { pitch += 6; vol = 30; rate += 8; }
@@ -430,19 +430,20 @@ async function edgeTts(seg) {
     pitch += { child: 18, young: 5, adult: 0, old: -10 }[seg.age] || 0;
   }
   let lastErr = "";
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 3 * eps.length; i++) {
+    const ep = eps[i % eps.length];
     try {
-      const r = await fetch(base + "/tts", {
+      const r = await fetch(ep, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: t, voice, rate: sgn(rate) + "%", pitch: sgn(pitch) + "Hz", volume: sgn(vol) + "%", fallback: false }), // Google အသံ မသုံး
       });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok || !/audio/.test(r.headers.get("Content-Type") || "")) throw new Error((await r.text()).slice(0, 200));
       if (r.headers.get("X-Engine") === "google" && !edgeWarned) { edgeWarned = true; log("⚠️ Edge မရ (" + decodeURIComponent(r.headers.get("X-Edge-Error") || "") + ") – Google အသံနဲ့ ဆက်လုပ်နေတယ်"); }
       const mp3 = new Uint8Array(await r.arrayBuffer());
-      return { wav: mp3, dur: await mp3Duration(mp3), ext: "mp3", g: r.headers.get("X-Engine") === "google" };
-    } catch (e) { lastErr = e.message; await sleep(1500); }
+      return { wav: mp3, dur: await mp3Duration(mp3), ext: "mp3", g: r.headers.get("X-Engine") === "google", e: r.headers.get("X-Engine") === "edge" };
+    } catch (e) { lastErr = e.message; await sleep(800); }
   }
-  throw new Error("Edge အသံ မရဘူး: " + lastErr);
+  throw new Error("Edge အသံ မရဘူး: " + lastErr + (eps.length ? "" : " (Vercel မှာ api/tts.js တင်ပါ)"));
 }
 const NEW_TTS = "gemini-3.8-flash-tts";
 function lineStyle(text, seg) {
@@ -700,7 +701,7 @@ async function renderHist() {
     pl.onclick = () => { const r = $("result"); r.src = url; r.classList.add("show"); r.scrollIntoView({ behavior: "smooth" }); r.play(); };
     del.onclick = async () => { if (confirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist();
 // Google/mp3 အသံဟောင်းတွေ အလိုလို ရှင်း
-(async () => { let n = 0; for (const k of await idb.keys()) if (String(k).startsWith("t:")) { const v = await idb.get(k); if (v && (v.g || v.ext === "mp3")) { await idb.del(k); n++; } } if (n) log(`🧹 Google အသံဟောင်း ${n} ကြောင်း ဖျက်ပြီး`); })(); } };
+(async () => { let n = 0; for (const k of await idb.keys()) if (String(k).startsWith("t:")) { const v = await idb.get(k); if (v && (v.g || (v.ext === "mp3" && !v.e))) { await idb.del(k); n++; } } if (n) log(`🧹 Google အသံဟောင်း ${n} ကြောင်း ဖျက်ပြီး`); })(); } };
     box.appendChild(row);
   }
 }
