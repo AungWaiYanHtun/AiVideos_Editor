@@ -192,7 +192,7 @@ $("file").onchange = () => {
   $("dropLbl").innerHTML = "✅ <b></b><small>ပြောင်းချင်ရင် ထပ်နှိပ်ပါ</small>"; $("dropLbl").querySelector("b").textContent = file.name;
   const v = $("preview");
   v.src = URL.createObjectURL(file);
-  v.classList.add("show");
+  v.classList.add("show"); $("vClear").classList.remove("hidden");
   v.onloadedmetadata = () => {
     duration = v.duration; vW = v.videoWidth; vH = v.videoHeight;
     $("vinfo").textContent = `${fmt(duration)} · ${vW}x${vH} · ${(file.size / 1e6).toFixed(1)} MB`;
@@ -727,15 +727,51 @@ async function build(withVoice) {
   const a = $("dl"); a.href = url; a.download = (withVoice ? "dubbed_" : "subbed_") + (file.name.replace(/\.\w+$/, "")) + ".mp4"; a.classList.remove("hidden"); a.textContent = "⬇️ Video Download";
   prog(100);
   log("✅ ပြီးပါပြီ!");
-  { const d = document.createElement("a"); d.className = "mbtn ghost2"; d.href = url; d.download = a.download; d.textContent = "⬇️ Download";
+  lastOut = { blob: new Blob([data.buffer], { type: "video/mp4" }), nm: a.download };
+  { const d = document.createElement("a"); d.className = "mbtn ghost2"; d.href = url; d.download = a.download; d.textContent = "⬇️ Download"; d.onclick = (e) => { e.preventDefault(); dlPick(lastOut.blob, lastOut.nm); };
     uiModal({ icon: "🎉", title: "Video ရပါပြီ!", text: a.download, ok: "▶️ ကြည့်မယ်", extra: d }).then((v) => { if (v) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.play().catch(() => {}); } }); }
   idb.set("h:" + Date.now(), { name: a.download, blob: new Blob([data.buffer], { type: "video/mp4" }) }).then(renderHist);
+}
+// ---------- v36: video ဖျက် + Download size ----------
+var lastOut = null;
+$("vClear").onclick = () => {
+  file = null; $("file").value = "";
+  const v = $("preview"); v.pause(); v.removeAttribute("src"); v.load(); v.classList.remove("show");
+  $("vClear").classList.add("hidden"); $("vinfo").textContent = ""; $("blurBox")?.classList.add("hidden");
+  $("dropLbl").innerHTML = "📹 <b>Video ရွေးရန် နှိပ်ပါ</b><small>MP4 • ၃ မိနစ်အောက် အကောင်းဆုံး</small>";
+  duration = 0; vW = 0; vH = 0; segs = []; renderSegs(); toast("Video ဖျက်ပြီး", "ok");
+};
+$("dl").addEventListener("click", (e) => { if (lastOut && /\.mp4$/i.test($("dl").download)) { e.preventDefault(); dlPick(lastOut.blob, lastOut.nm); } });
+function saveBlob(blob, nm) { const u = URL.createObjectURL(blob), x = document.createElement("a"); x.href = u; x.download = nm; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+async function dlPick(blob, nm) {
+  let sel = 0;
+  const box = document.createElement("div"); box.className = "qbox";
+  [[0, "မူရင်း"], [480, "480p"], [720, "720p"], [1080, "1080p"]].forEach(([q, t]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "qc" + (q === 0 ? " on" : ""); b.textContent = t;
+    b.onclick = () => { sel = q; box.querySelectorAll(".qc").forEach((x) => x.classList.toggle("on", x === b)); }; box.appendChild(b);
+  });
+  if (!await uiModal({ icon: "⬇️", title: "Video Size ရွေးပါ", text: `မူရင်း ${(blob.size / 1048576).toFixed(1)} MB`, ok: "Download", cancel: "မလုပ်တော့ဘူး", extra: box })) return;
+  if (!sel) return saveBlob(blob, nm);
+  try {
+    pill(true); prog(0); log(`⏳ ${sel}p ပြောင်းနေတယ်...`);
+    const ff = await getFF();
+    await ff.writeFile("q_in.mp4", new Uint8Array(await blob.arrayBuffer()));
+    const dim = await new Promise((r) => { const t = document.createElement("video"), u = URL.createObjectURL(blob); t.preload = "metadata"; t.onloadedmetadata = () => { r([t.videoWidth, t.videoHeight]); URL.revokeObjectURL(u); }; t.onerror = () => r([0, 0]); t.src = u; });
+    const sc = dim[0] > dim[1] ? `scale=-2:${sel}` : `scale=${sel}:-2`;
+    const rc = await ff.exec(["-i", "q_in.mp4", "-vf", sc, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-c:a", "copy", "-movflags", "+faststart", "q_out.mp4"]);
+    if (rc !== 0) throw new Error("code " + rc);
+    const d = await ff.readFile("q_out.mp4");
+    try { await ff.deleteFile("q_in.mp4"); await ff.deleteFile("q_out.mp4"); } catch {}
+    prog(100); log(`✅ ${sel}p ရပြီ`);
+    saveBlob(new Blob([d.buffer], { type: "video/mp4" }), nm.replace(/\.mp4$/i, "") + `_${sel}p.mp4`);
+  } catch (e) { log("❌ Size ပြောင်းတာ မရဘူး: " + (e.message || e)); }
+  finally { pill(false); }
 }
 // ---------- History ----------
 function playModal(blob, nm) {
   const url = URL.createObjectURL(blob), v = document.createElement("video");
   v.src = url; v.controls = true; v.playsInline = true; v.autoplay = true; v.className = "show"; v.style.cssText = "width:100%;max-height:60vh;border-radius:12px;background:#000";
-  const dl = document.createElement("a"); dl.className = "mbtn ghost2"; dl.href = url; dl.download = nm; dl.textContent = "⬇️ Download";
+  const dl = document.createElement("a"); dl.className = "mbtn ghost2"; dl.href = url; dl.download = nm; dl.textContent = "⬇️ Download"; dl.onclick = (e) => { e.preventDefault(); dlPick(blob, nm); };
   const wrap = document.createElement("div"); wrap.style.cssText = "display:flex;flex-direction:column;width:100%;gap:8px"; wrap.append(v, dl);
   uiModal({ icon: "🎬", title: nm, ok: "ပိတ်မယ်", extra: wrap }).then(() => { v.pause(); setTimeout(() => URL.revokeObjectURL(url), 1500); });
 }
@@ -754,7 +790,7 @@ async function renderHist() {
     row.querySelector(".av").style.background = HCOL[i++ % HCOL.length];
     row.querySelector("b").textContent = nm;
     row.querySelector("small").textContent = `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${(it.blob.size / 1048576).toFixed(1)} MB`;
-    const dl = row.querySelector(".dl"); dl.href = URL.createObjectURL(it.blob); dl.download = nm;
+    const dl = row.querySelector(".dl"); dl.href = "#"; dl.onclick = (e) => { e.preventDefault(); dlPick(it.blob, nm); };
     const play = () => playModal(it.blob, nm);
     row.querySelector(".pl").onclick = play; row.querySelector(".av").onclick = play;
     row.querySelector(".rm").onclick = async () => { if (await uiConfirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist(); } };
