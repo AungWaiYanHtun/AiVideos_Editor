@@ -392,13 +392,10 @@ html{-webkit-text-size-adjust:100%}
 body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;letter-spacing:.1px}
 body *{font-variant-numeric:inherit;font-feature-settings:inherit}
 /* one font for everything when a font is chosen */
-body:not([data-font=normal]) :where(h1,h2,h3,h4,b,strong,small,span,em,i,a,label,p,div,button,input,select,textarea,summary,.chip,.ft b,.ft small,.ft em,.ft i,.bnav a,.pbadge,.tgbar .brand){font-family:inherit!important}
 /* steady weights: titles bold, body medium, hints regular */
 body{font-weight:500}
 h1,h2,h3,.ft b,.prows span,.pname b,.bnav a,.chip,button,summary{font-weight:700}
 small,.small,.ft small,.lbl,.pstat small{font-weight:500}
-body[data-font=elegant],body[data-font=eitalic],body[data-font=serif]{font-weight:600}
-body[data-font=elegant] :where(h1,h2,h3,.ft b,.prows span,.pname b,button,.chip,.bnav a),body[data-font=eitalic] :where(h1,h2,h3,.ft b,.prows span,.pname b,button,.chip,.bnav a){font-weight:800}
 /* even line heights so mixed Burmese/Latin lines align */
 .ft b,.ft small,.prows span,.chip,.bnav a,.pbtns a,.pbtns button,.kchip{line-height:1.35}
 .ft small{display:block;margin-top:3px;opacity:1}
@@ -429,3 +426,22 @@ button.big:disabled{filter:grayscale(.5) opacity(.6);box-shadow:none!important}
 /* language To button and quick chips */
 .tlbox.to .tlsel{border-radius:999px!important}
 .tlquick .chip.on{outline:0!important}
+/* v52 crisp text: clean sans (Inter + Noto Myanmar) for all reading text; chosen font only on titles */
+body[data-font=script]{--df:"Dancing Script"}body[data-font=hand]{--df:Caveat}body[data-font=pacifico]{--df:Pacifico}
+body[data-font=elegant],body[data-font=eitalic]{--df:"Playfair Display"}body[data-font=serif]{--df:Georgia}
+body[data-font=round]{--df:Nunito}body[data-font=comic]{--df:"Comic Neue"}body[data-font=mono]{--df:ui-monospace}
+body,body[data-font]{font-family:Inter,"Noto Sans Myanmar",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;font-style:normal!important;font-size:inherit}
+body :where(button,input,select,textarea,small,span,p,div,a,label,em,i,b,strong,summary){font-family:inherit}
+body :where(h1,h2,h3,.ft b,.pname b,.card>h2,.sec h3){font-family:var(--df,inherit),Inter,"Noto Sans Myanmar",sans-serif!important}
+body[data-font=eitalic] :where(h1,h2,h3,.ft b,.pname b){font-style:italic!important}
+body[data-font=bi] :where(h1,h2,h3,.ft b,.pname b){font-style:italic!important}
+body{font-weight:500;letter-spacing:0;color:var(--ink)}
+small,.small,.ft small,.hh small,.pstat small{font-weight:400!important;font-size:12.5px;color:var(--mut)}
+.ft b,.prows span,.hh b,.pname b{font-weight:700!important;letter-spacing:-.2px}
+h1,h2,h3{font-weight:800!important;letter-spacing:-.3px}
+button,.chip,.ft em,.bnav a,.pbtns a,.pbtns button{font-weight:600!important;letter-spacing:0}
+button.big,#btnStart,#btnTTS{font-weight:700!important}
+.tgbar .brand{font-family:var(--df,Inter),Inter,sans-serif!important}
+/* Myanmar text needs taller lines so marks don't clip */
+:lang(my),body{line-height:1.55}
+.ft b,.hh b{line-height:1.3}
