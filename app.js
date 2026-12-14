@@ -744,7 +744,7 @@ $("vClear").onclick = () => {
 };
 $("dl").addEventListener("click", (e) => { if (lastOut && /\.mp4$/i.test($("dl").download)) { e.preventDefault(); dlPick(lastOut.blob, lastOut.nm); } });
 function saveBlob(blob, nm) { const u = URL.createObjectURL(blob), x = document.createElement("a"); x.href = u; x.download = nm; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
-async function dlPick(blob, nm) {
+async function dlPick(blob, nm) { return saveBlob(blob, nm);
   let sel = 0;
   const box = document.createElement("div"); box.className = "qbox";
   [[0, "မူရင်း"], [480, "480p"], [720, "720p"], [1080, "1080p"]].forEach(([q, t]) => {
