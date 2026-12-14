@@ -361,3 +361,10 @@ body[data-font=round]{font-family:Nunito,"Noto Sans Myanmar",sans-serif}
 body[data-font=comic]{font-family:"Comic Neue","Noto Sans Myanmar",cursive}
 body[data-font=mono]{font-family:ui-monospace,monospace,"Noto Sans Myanmar"}
 body:not([data-font=normal]) button,body:not([data-font=normal]) input,body:not([data-font=normal]) select,body:not([data-font=normal]) textarea{font-family:inherit}
+/* v44 language */
+.langlist{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto;width:100%;margin-bottom:8px}
+.lgi{display:grid!important;grid-template-columns:1fr auto;grid-template-rows:auto auto;text-align:left;background:var(--soft)!important;color:var(--ink)!important;border:1.5px solid transparent!important;border-radius:12px!important;padding:7px 12px!important;margin:0!important;width:100%!important;font-size:13px!important}
+.lgi b{font-size:13px}.lgi small{grid-row:2;color:var(--mut);font-size:10.5px;font-weight:500}
+.lgi em{grid-row:1/3;grid-column:2;align-self:center;color:var(--blue);font-style:normal;font-weight:800}
+.lgi.sel{border-color:var(--blue)!important;background:var(--pick)!important}
+.mbtns:has(.langlist){flex-wrap:wrap}

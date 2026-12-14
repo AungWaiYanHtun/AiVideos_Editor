@@ -986,3 +986,69 @@ function blurRect() {
   $("apReset").onclick = async (e) => { e.preventDefault(); if (await uiConfirm("ဆက်တင်တွေ မူလအတိုင်း ပြန်ထားမလား?", "↺")) { groups.forEach(([, k]) => localStorage.removeItem(k)); RYS.apply(); mark(); toast("မူလအတိုင်း ပြန်ထားပြီး", "ok"); } };
   mark();
 })();
+
+// ---------- v44 UI language (Gemini translates the UI; English is primary) ----------
+(function () {
+  const LANGS = [["en","English","English"],["my","Burmese","မြန်မာ"],["th","Thai","ไทย"],["zh","Chinese (Simplified)","简体中文"],["zh-TW","Chinese (Traditional)","繁體中文"],["ja","Japanese","日本語"],["ko","Korean","한국어"],["vi","Vietnamese","Tiếng Việt"],["id","Indonesian","Bahasa Indonesia"],["ms","Malay","Bahasa Melayu"],["fil","Filipino","Filipino"],["km","Khmer","ខ្មែរ"],["lo","Lao","ລາວ"],["hi","Hindi","हिन्दी"],["bn","Bengali","বাংলা"],["ta","Tamil","தமிழ்"],["te","Telugu","తెలుగు"],["mr","Marathi","मराठी"],["gu","Gujarati","ગુજરાતી"],["kn","Kannada","ಕನ್ನಡ"],["ml","Malayalam","മലയാളം"],["ur","Urdu","اردو"],["ne","Nepali","नेपाली"],["si","Sinhala","සිංහල"],["ar","Arabic","العربية"],["fa","Persian","فارسی"],["he","Hebrew","עברית"],["tr","Turkish","Türkçe"],["ru","Russian","Русский"],["uk","Ukrainian","Українська"],["pl","Polish","Polski"],["cs","Czech","Čeština"],["ro","Romanian","Română"],["hu","Hungarian","Magyar"],["el","Greek","Ελληνικά"],["bg","Bulgarian","Български"],["de","German","Deutsch"],["fr","French","Français"],["es","Spanish","Español"],["pt","Portuguese","Português"],["it","Italian","Italiano"],["nl","Dutch","Nederlands"],["sv","Swedish","Svenska"],["da","Danish","Dansk"],["no","Norwegian","Norsk"],["fi","Finnish","Suomi"],["sw","Swahili","Kiswahili"]];
+  const RTL = ["ar","fa","he","ur"];
+  const orig = new WeakMap(), origAttr = new WeakMap();
+  const SKIP = "script,style,textarea,input,select,option,code,pre,#log,[translate=no],.notr";
+  let lang = localStorage.getItem("ry_lang") || "en", dict = {}, busy = false, timer = 0;
+  const load = () => { try { dict = JSON.parse(localStorage.getItem("ry_i18n_" + lang) || "{}"); } catch { dict = {}; } };
+  const need = (s) => /\p{L}/u.test(s) && s.trim().length > 0 && s.length < 400;
+  function collect() {
+    const out = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.parentElement && !n.parentElement.closest(SKIP) ? 1 : 2 });
+    for (let n; (n = w.nextNode());) { if (!orig.has(n)) { if (!need(n.nodeValue)) continue; orig.set(n, n.nodeValue); } out.push(n); }
+    return out;
+  }
+  function attrs() {
+    return [...document.querySelectorAll("[placeholder],[title]")].filter((e) => !e.closest("[translate=no],.notr"));
+  }
+  function paint() {
+    const miss = new Set();
+    for (const n of collect()) { const o = orig.get(n), k = o.trim(); const t = lang === "_src" ? null : dict[k]; const v = t ? o.replace(k, t) : o; if (n.nodeValue !== v) n.nodeValue = v; if (!t) miss.add(k); }
+    for (const e of attrs()) { let m = origAttr.get(e); if (!m) { m = {}; for (const a of ["placeholder","title"]) if (e.getAttribute(a)) m[a] = e.getAttribute(a); origAttr.set(e, m); }
+      for (const a in m) { const k = m[a].trim(); if (!need(k)) continue; const t = dict[k]; e.setAttribute(a, t || m[a]); if (!t) miss.add(k); } }
+    document.documentElement.lang = lang; document.documentElement.dir = RTL.includes(lang) ? "rtl" : "ltr";
+    return [...miss];
+  }
+  async function fill(miss) {
+    if (busy || !miss.length || !keys().length) return;
+    busy = true;
+    const name = (LANGS.find((l) => l[0] === lang) || LANGS[0])[1];
+    try {
+      for (let i = 0; i < miss.length; i += 60) {
+        const part = miss.slice(i, i + 60);
+        const prompt = `Translate each string of this app UI (a video dubbing app called RecapYoon) into ${name}. Keep emojis, numbers, symbols, brand names (RecapYoon, Gemini, Edge, Thiha, Nilar, API, MB, HD) and technical terms short and natural for buttons/labels. If a string is already in ${name}, return it unchanged. Return ONLY a JSON array of the same length and order.\n` + JSON.stringify(part);
+        let j;
+        for (const m of [...new Set([$("textModel").value.trim(), "gemini-3.6-flash"])]) {
+          try { j = await gemini(m, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }); break; } catch (e) { if (e.net) throw e; }
+        }
+        const arr = JSON.parse(j?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "[]");
+        if (Array.isArray(arr)) part.forEach((k, x) => { if (typeof arr[x] === "string" && arr[x].trim()) dict[k] = arr[x].trim(); });
+        localStorage.setItem("ry_i18n_" + lang, JSON.stringify(dict));
+        paint();
+      }
+    } catch (e) { console.warn("i18n", e); }
+    busy = false;
+  }
+  const run = () => { clearTimeout(timer); timer = setTimeout(() => { obs.disconnect(); const m = paint(); obs.observe(document.body, { childList: true, subtree: true, characterData: true }); fill(m); }, 250); };
+  const obs = new MutationObserver((ms) => { if (ms.some((r) => r.type === "childList" ? [...r.addedNodes].some((n) => n.nodeType !== 1 || !n.closest || !n.closest("#log")) : !orig.has(r.target) || r.target.nodeValue !== (dict[orig.get(r.target).trim()] ? orig.get(r.target).replace(orig.get(r.target).trim(), dict[orig.get(r.target).trim()]) : orig.get(r.target)))) {
+    for (const r of ms) if (r.type === "characterData" && orig.has(r.target)) { const o = orig.get(r.target), k = o.trim(); const cur = dict[k] ? o.replace(k, dict[k]) : o; if (r.target.nodeValue !== cur) orig.delete(r.target); }
+    run(); } });
+  const setLabel = () => { const l = LANGS.find((x) => x[0] === lang) || LANGS[0]; if ($("pLangN")) $("pLangN").textContent = l[2]; };
+  function pick() {
+    const box = document.createElement("div"); box.className = "langlist notr";
+    for (const [c, n, nat] of LANGS) { const b = document.createElement("button"); b.type = "button"; b.className = "lgi" + (c === lang ? " sel" : ""); b.innerHTML = `<b></b><small></small><em>${c === lang ? "✓" : ""}</em>`; b.querySelector("b").textContent = nat; b.querySelector("small").textContent = n;
+      b.onclick = () => { lang = c; localStorage.setItem("ry_lang", c); load(); setLabel(); box.closest(".mshade")?.click(); run(); if (!keys().length && c !== "my") toast("Gemini key ထည့်ပြီးမှ ဘာသာပြန်လို့ရမယ်", "err"); else toast("🌐 " + nat, "ok"); };
+      box.appendChild(b); }
+    uiModal({ icon: "🌐", title: "Language", ok: "Close", extra: box }).then(() => {});
+    setTimeout(() => { const m = document.querySelector(".mshade .modal"); if (m) m.classList.add("notr"); box.querySelector(".sel")?.scrollIntoView({ block: "center" }); }, 50);
+  }
+  window.RYLang = { pick, set: (c) => { lang = c; localStorage.setItem("ry_lang", c); load(); setLabel(); run(); } };
+  if ($("pLang")) $("pLang").onclick = pick;
+  load(); setLabel();
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  run();
+})();
