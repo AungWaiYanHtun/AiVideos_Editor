@@ -616,7 +616,7 @@ async function build(withVoice) {
       await ff.writeFile(`s${i}.png`, p.data);
       args.push("-i", `s${i}.png`);
       const B = blurRect();
-      const yexpr = $("blurOn").checked ? `H*${B.y}+(H*${B.h}-h)/2` : $("subPos").value === "top" ? `H*0.05` : `H-h-H*0.05`;
+      const yexpr = $("blurOn").checked && MODE === "sub" ? `H*${B.y}+(H*${B.h}-h)/2` : $("subPos").value === "top" ? `H*0.05` : `H-h-H*0.05`;
       const out = `[vs${i}]`;
       vf.push(`${vlabel}[${idx}:v]overlay=(W-w)/2:${yexpr}:enable='between(t,${s.start.toFixed(2)},${s.end.toFixed(2)})'${out}`);
       vlabel = out; idx++;
