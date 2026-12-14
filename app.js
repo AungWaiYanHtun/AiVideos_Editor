@@ -168,7 +168,7 @@ function route() {
   MODE = (location.hash || "#home").slice(1);
   if (!TITLES.hasOwnProperty(MODE)) MODE = "home";
   if (!["home", "settings", "hist", "profile", "appset"].includes(MODE) && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
-  document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE)));
+  document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE))); document.documentElement.classList.add("routed");
   document.querySelectorAll("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + MODE));
   $("pageTitle").textContent = TITLES[MODE];
   document.querySelectorAll(".bnav a").forEach((x) => x.classList.toggle("on", x.dataset.n === MODE || (x.dataset.n === "profile" && ["settings", "appset"].includes(MODE)) || (x.dataset.n === "home" && !["hist", "settings", "profile", "appset"].includes(MODE))));
@@ -995,6 +995,8 @@ function blurRect() {
   const SKIP = "script,style,textarea,input,select,option,code,pre,#log,[translate=no],.notr";
   let lang = ["en","my","ru","es"].includes(localStorage.getItem("ry_lang")) ? localStorage.getItem("ry_lang") : "en", dict = {}, busy = false, timer = 0, fillProg = null;
   const load = () => { dict = (window.RYI18N && RYI18N[lang]) || {}; };
+  const FR = (window.RYFRAG || []).slice().sort((x, y) => y[0].length - x[0].length);
+  const frag = (s) => { if (lang === "my" || !/[\u1000-\u109f]/.test(s)) return s; for (const [m, e] of FR) if (s.includes(m)) s = s.split(m).join(e); return s; };
   const need = (s) => /\p{L}/u.test(s) && s.trim().length > 0 && s.length < 400;
   function collect() {
     const out = [];
@@ -1007,9 +1009,9 @@ function blurRect() {
   }
   function paint() {
     const miss = new Set();
-    for (const n of collect()) { const o = orig.get(n), k = o.trim(); const t = lang === "_src" ? null : dict[k]; const v = t ? o.replace(k, t) : o; if (n.nodeValue !== v) n.nodeValue = v; if (!t) miss.add(k); }
+    for (const n of collect()) { const o = orig.get(n), k = o.trim(); const t = lang === "_src" ? null : dict[k]; const v = t ? o.replace(k, t) : frag(o); if (n.nodeValue !== v) n.nodeValue = v; if (!t) miss.add(k); }
     for (const e of attrs()) { let m = origAttr.get(e); if (!m) { m = {}; for (const a of ["placeholder","title"]) if (e.getAttribute(a)) m[a] = e.getAttribute(a); origAttr.set(e, m); }
-      for (const a in m) { const k = m[a].trim(); if (!need(k)) continue; const t = dict[k]; e.setAttribute(a, t || m[a]); if (!t) miss.add(k); } }
+      for (const a in m) { const k = m[a].trim(); if (!need(k)) continue; const t = dict[k]; e.setAttribute(a, t || frag(m[a])); if (!t) miss.add(k); } }
     document.documentElement.lang = lang; document.documentElement.dir = RTL.includes(lang) ? "rtl" : "ltr";
     return [...miss];
   }
@@ -1034,9 +1036,9 @@ function blurRect() {
     } catch (e) { console.warn("i18n", e); }
     busy = false;
   }
-  const run = () => { clearTimeout(timer); timer = setTimeout(() => { obs.disconnect(); const m = paint(); obs.observe(document.body, { childList: true, subtree: true, characterData: true }); fill(m); }, 250); };
+  const run = () => { clearTimeout(timer); timer = setTimeout(() => { obs.disconnect(); const m = paint(); obs.observe(document.body, { childList: true, subtree: true, characterData: true }); fill(m); }, 30); };
   const obs = new MutationObserver((ms) => { if (ms.some((r) => r.type === "childList" ? [...r.addedNodes].some((n) => n.nodeType !== 1 || !n.closest || !n.closest("#log")) : !orig.has(r.target) || r.target.nodeValue !== (dict[orig.get(r.target).trim()] ? orig.get(r.target).replace(orig.get(r.target).trim(), dict[orig.get(r.target).trim()]) : orig.get(r.target)))) {
-    for (const r of ms) if (r.type === "characterData" && orig.has(r.target)) { const o = orig.get(r.target), k = o.trim(); const cur = dict[k] ? o.replace(k, dict[k]) : o; if (r.target.nodeValue !== cur) orig.delete(r.target); }
+    for (const r of ms) if (r.type === "characterData" && orig.has(r.target)) { const o = orig.get(r.target), k = o.trim(); const cur = dict[k] ? o.replace(k, dict[k]) : frag(o); if (r.target.nodeValue !== cur) orig.delete(r.target); }
     run(); } });
   const setLabel = () => { const l = LANGS.find((x) => x[0] === lang) || LANGS[0]; if ($("pLangN")) $("pLangN").textContent = l[2]; };
   function loader(on, txt) {
@@ -1073,8 +1075,8 @@ function blurRect() {
   window.RYLang = { pick, set: (c) => { lang = c; localStorage.setItem("ry_lang", c); load(); setLabel(); applyNow(); } };
   if ($("pLang")) $("pLang").onclick = pick;
   load(); setLabel();
+  paint(); document.documentElement.classList.remove("lp");
   obs.observe(document.body, { childList: true, subtree: true, characterData: true });
-  run();
 })();
 
 // ---------- v49 target language per tool (Gemini text+TTS languages) ----------
