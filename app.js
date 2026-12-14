@@ -993,7 +993,7 @@ function blurRect() {
   const RTL = ["ar","fa","he","ur"];
   const orig = new WeakMap(), origAttr = new WeakMap();
   const SKIP = "script,style,textarea,input,select,option,code,pre,#log,[translate=no],.notr";
-  let lang = localStorage.getItem("ry_lang") || "en", dict = {}, busy = false, timer = 0;
+  let lang = localStorage.getItem("ry_lang") || "en", dict = {}, busy = false, timer = 0, fillProg = null;
   const load = () => { try { dict = JSON.parse(localStorage.getItem("ry_i18n_" + lang) || "{}"); } catch { dict = {}; } };
   const need = (s) => /\p{L}/u.test(s) && s.trim().length > 0 && s.length < 400;
   function collect() {
@@ -1014,7 +1014,8 @@ function blurRect() {
     return [...miss];
   }
   async function fill(miss) {
-    if (busy || !miss.length || !keys().length) return;
+    while (busy) await sleep(200);
+    if (!miss.length || !keys().length) return;
     busy = true;
     const name = (LANGS.find((l) => l[0] === lang) || LANGS[0])[1];
     try {
@@ -1028,7 +1029,7 @@ function blurRect() {
         const arr = JSON.parse(j?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "[]");
         if (Array.isArray(arr)) part.forEach((k, x) => { if (typeof arr[x] === "string" && arr[x].trim()) dict[k] = arr[x].trim(); });
         localStorage.setItem("ry_i18n_" + lang, JSON.stringify(dict));
-        paint();
+        if (fillProg) fillProg(Math.min(i + 60, miss.length), miss.length); else paint();
       }
     } catch (e) { console.warn("i18n", e); }
     busy = false;
@@ -1038,15 +1039,38 @@ function blurRect() {
     for (const r of ms) if (r.type === "characterData" && orig.has(r.target)) { const o = orig.get(r.target), k = o.trim(); const cur = dict[k] ? o.replace(k, dict[k]) : o; if (r.target.nodeValue !== cur) orig.delete(r.target); }
     run(); } });
   const setLabel = () => { const l = LANGS.find((x) => x[0] === lang) || LANGS[0]; if ($("pLangN")) $("pLangN").textContent = l[2]; };
-  function pick() {
-    const box = document.createElement("div"); box.className = "langlist notr";
-    for (const [c, n, nat] of LANGS) { const b = document.createElement("button"); b.type = "button"; b.className = "lgi" + (c === lang ? " sel" : ""); b.innerHTML = `<b></b><small></small><em>${c === lang ? "✓" : ""}</em>`; b.querySelector("b").textContent = nat; b.querySelector("small").textContent = n;
-      b.onclick = () => { lang = c; localStorage.setItem("ry_lang", c); load(); setLabel(); box.closest(".mshade")?.click(); run(); if (!keys().length && c !== "my") toast("Gemini key ထည့်ပြီးမှ ဘာသာပြန်လို့ရမယ်", "err"); else toast("🌐 " + nat, "ok"); };
-      box.appendChild(b); }
-    uiModal({ icon: "🌐", title: "Language", ok: "Close", extra: box }).then(() => {});
-    setTimeout(() => { const m = document.querySelector(".mshade .modal"); if (m) m.classList.add("notr"); box.querySelector(".sel")?.scrollIntoView({ block: "center" }); }, 50);
+  function loader(on, txt) {
+    let L = document.getElementById("lgLoad");
+    if (!on) { if (L) { L.classList.remove("in"); setTimeout(() => L.remove(), 200); } return; }
+    if (!L) { L = document.createElement("div"); L.id = "lgLoad"; L.className = "mshade notr"; L.innerHTML = `<div class="modal lgbox"><div class="lgspin"></div><h3>Changing language…</h3><p id="lgPct">Loading...</p></div>`; document.body.appendChild(L); requestAnimationFrame(() => L.classList.add("in")); }
+    if (txt) $("lgPct").textContent = txt;
   }
-  window.RYLang = { pick, set: (c) => { lang = c; localStorage.setItem("ry_lang", c); load(); setLabel(); run(); } };
+  async function applyNow() {
+    obs.disconnect();
+    const miss = paint();
+    if (miss.length && keys().length) {
+      loader(true, "Loading... 0%");
+      fillProg = (d, t) => loader(true, `Loading... ${Math.round((d / t) * 100)}%`);
+      await fill(miss); fillProg = null;
+      paint(); loader(false);
+    }
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const nat = (LANGS.find((x) => x[0] === lang) || LANGS[0])[2];
+    if (!keys().length && miss.length) toast("Gemini key ထည့်ပြီးမှ ဘာသာပြန်လို့ရမယ်", "err"); else toast("🌐 " + nat, "ok");
+  }
+  async function pick() {
+    let sel = lang;
+    const box = document.createElement("div"); box.className = "langlist notr";
+    for (const [c, n, nat] of LANGS) { const b = document.createElement("button"); b.type = "button"; b.dataset.c = c; b.className = "lgi" + (c === lang ? " sel" : ""); b.innerHTML = `<b></b><small></small><em>✓</em>`; b.querySelector("b").textContent = nat; b.querySelector("small").textContent = n;
+      b.onclick = () => { sel = c; box.querySelectorAll(".lgi").forEach((x) => x.classList.toggle("sel", x.dataset.c === c)); };
+      box.appendChild(b); }
+    setTimeout(() => { const m = document.querySelector(".mshade .modal"); if (m) m.classList.add("notr"); box.querySelector(".sel")?.scrollIntoView({ block: "center" }); }, 50);
+    const ok = await uiModal({ icon: "🌐", title: "Language", ok: "Confirm", cancel: "Cancel", extra: box });
+    if (!ok || sel === lang) return;
+    lang = sel; localStorage.setItem("ry_lang", sel); load(); setLabel();
+    await applyNow();
+  }
+  window.RYLang = { pick, set: (c) => { lang = c; localStorage.setItem("ry_lang", c); load(); setLabel(); applyNow(); } };
   if ($("pLang")) $("pLang").onclick = pick;
   load(); setLabel();
   obs.observe(document.body, { childList: true, subtree: true, characterData: true });
