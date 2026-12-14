@@ -266,3 +266,4 @@ input,select,textarea{font-size:14px;padding:7px}
 .mshade .modal{width:min(100%,440px)}
 .modal .mbtns{flex-wrap:wrap}
 .modal h3{font-size:14px!important;word-break:break-all}
+.tiles.eng2{grid-template-columns:1fr 1fr!important}
