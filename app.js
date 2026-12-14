@@ -70,9 +70,9 @@ $("saveKeys").onclick = () => {
   localStorage.setItem("dm_ttm", $("ttsModel").value.trim());
   log("✅ Key သိမ်းပြီး (" + keys().length + " ခု)");
 };
-$("edgeUrl").value = localStorage.getItem("dm_edge") || "";
+$("edgeUrl").value = ""; localStorage.removeItem("dm_edge"); // Worker မသုံးတော့
 $("edgeUrl").onchange = () => localStorage.setItem("dm_edge", $("edgeUrl").value.trim());
-$("viaWorker").checked = localStorage.getItem("dm_via") === "1";
+$("viaWorker").checked = false; localStorage.removeItem("dm_via");
 $("viaWorker").onchange = () => localStorage.setItem("dm_via", $("viaWorker").checked ? "1" : "0");
 $("engine").value = localStorage.getItem("dm_engine") || "gemini";
 const engineUI = () => {
