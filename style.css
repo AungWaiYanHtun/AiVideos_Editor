@@ -303,3 +303,42 @@ details.card.adv{display:none!important}
 .prows span{flex:1}.prows em{font-style:normal;color:#9a857a;font-size:13px}
 .pnote{font-size:11px;color:#9a857a;margin-top:10px}
 .pin{width:100%;padding:9px 12px;border:1px solid #e6d6cc;border-radius:12px;font-size:15px;margin-bottom:6px}
+/* v42 app settings + themes */
+.card,.ft,.bnav,.tgbar,.modal,.prows,.pstat,.pbtns a,.pbtns button,.tgbar+*{--x:0}
+.card{background:var(--card)!important}.ft,.bnav,.tgbar,.modal,.prows,.pstat,.apbox{background:var(--card)!important}
+.pbtns a,.pbtns button{background:var(--card)!important}
+input,select,textarea,.drop,.seg,.blurctl,#log,.tiles .chip{background:var(--soft)!important}
+.chips .chip.on,.chips .chip.active,.tiles .chip.on,.hc.on,.bnav a.on{background:var(--pick)!important;color:var(--blue)!important;border-color:var(--blue)!important}
+.fab,button.big,#bar,.pplus,.pav{--y:0}
+.pav{border-color:var(--blue)!important;background:var(--pick)!important}.pav span,.pstat b{color:var(--blue)!important}.pplus{background:var(--blue)!important}
+body.dark label,body.dark .lbl,body.dark details.adv summary,body.dark .chips .chip,body.dark .hc,body.dark button.ghost{color:var(--mut)!important}
+body.dark .kpill{background:#2a2f55;color:var(--ink)}body.dark .modal p{color:var(--mut)!important}
+body.dark .ft,body.dark .card{box-shadow:none!important}
+body[data-font=script]{font-family:"Dancing Script","Noto Sans Myanmar",cursive}
+body[data-font=bi]{font-style:italic;font-weight:700}
+body[data-font=bold]{font-weight:700}
+body[data-font=bold] *,body[data-font=bi] *{font-weight:inherit}
+.aps{padding:2px 0 20px}
+.aphead{display:flex;align-items:center;justify-content:center;position:relative;height:46px;margin-bottom:4px}
+.aphead b{font:800 19px Georgia,serif;color:var(--ink)}
+.apback{position:absolute;left:0;top:2px;width:42px;height:42px;border-radius:50%;background:var(--card);color:var(--ink)!important;text-decoration:none;font-size:20px;line-height:42px;text-align:center}
+.aplbl{color:var(--blue);font:800 15px Georgia,serif;margin:14px 2px 8px}
+.aprow{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.aprow::-webkit-scrollbar{display:none}
+.aprow button{flex:0 0 23%;min-width:74px;width:auto!important;margin:0!important;padding:8px 4px!important;border-radius:14px!important;background:var(--card)!important;color:var(--ink)!important;border:2px solid transparent!important;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px!important}
+.aprow button.sel{border-color:var(--blue)!important;color:var(--blue)!important}
+.aprow button span{color:var(--mut);font-size:11px}.aprow button.sel span{color:var(--blue)}
+.apt{position:relative}
+.apt i{display:block;width:80%;height:12px;border-radius:5px;background:var(--b)}.apt i+i{width:55%;align-self:flex-start;margin-left:10%}
+.apt{background:var(--a)!important;padding-top:10px!important;min-height:86px}
+.apt u{display:block;width:40%;height:5px;border-radius:4px;background:var(--c);margin-top:auto}
+.apt span{position:absolute;bottom:-17px;left:0;right:0}
+#apTheme{padding-bottom:20px}
+.apf b{font-size:22px;line-height:1.1}.apd b{font-size:12px;white-space:nowrap}
+.apbox{border-radius:18px;padding:10px 12px;margin-bottom:12px}
+.apsub{margin:4px 0 8px;font-weight:700;font-size:13px;color:var(--ink)}
+.apcol{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:10px}
+.apcol button{width:30px!important;height:30px;padding:0!important;margin:0!important;border-radius:50%!important;border:3px solid transparent!important;box-shadow:0 0 0 2px transparent}
+.apcol button.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px currentColor;border-color:var(--card)!important;color:var(--ink)}
+.apseg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.apseg button{width:100%!important;margin:0!important;padding:7px 0!important;border-radius:12px!important;background:transparent!important;color:var(--ink)!important;font-size:13px!important;font-weight:700}
+.apseg button.sel{background:var(--pick)!important;color:var(--blue)!important}

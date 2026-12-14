@@ -160,18 +160,18 @@ document.querySelectorAll(".chip.tog").forEach((c) => (c.onclick = () => { const
 
 // ---------- pages ----------
 let MODE = "home";
-const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings", hist: "မှတ်တမ်း", profile: "Profile" };
+const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings", hist: "မှတ်တမ်း", profile: "Profile", appset: "Settings" };
 function openMenu(o) { $("drawer").classList.toggle("open", o); $("shade").classList.toggle("hidden", !o); }
 $("menuBtn").onclick = () => openMenu(true);
 $("shade").onclick = () => openMenu(false);
 function route() {
   MODE = (location.hash || "#home").slice(1);
   if (!TITLES.hasOwnProperty(MODE)) MODE = "home";
-  if (!["home", "settings", "hist", "profile"].includes(MODE) && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
+  if (!["home", "settings", "hist", "profile", "appset"].includes(MODE) && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
   document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE)));
   document.querySelectorAll("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + MODE));
   $("pageTitle").textContent = TITLES[MODE];
-  document.querySelectorAll(".bnav a").forEach((x) => x.classList.toggle("on", x.dataset.n === MODE || (x.dataset.n === "profile" && MODE === "settings") || (x.dataset.n === "home" && !["hist", "settings", "profile"].includes(MODE))));
+  document.querySelectorAll(".bnav a").forEach((x) => x.classList.toggle("on", x.dataset.n === MODE || (x.dataset.n === "profile" && ["settings", "appset"].includes(MODE)) || (x.dataset.n === "home" && !["hist", "settings", "profile", "appset"].includes(MODE))));
   const recap = MODE === "recap";
   $("recapBox").classList.toggle("hidden", !recap);
   $("sourceBox").classList.toggle("hidden", recap);
@@ -968,4 +968,17 @@ function blurRect() {
   };
   $("prC").onclick = (e) => { e.preventDefault(); $("clearCache").click(); };
   paint();
+})();
+
+// ---------- v42 App Settings ----------
+(function () {
+  const ACC = ["#16a34a", "#1a6fe8", "#8b3dff", "#f97316", "#ec4899", "#ef3a2f", "#0ea5b7", "#d4a00a"];
+  const box = $("apAcc");
+  ACC.forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.dataset.v = c; b.style.background = c; box.appendChild(b); });
+  const groups = [["apTheme", "ry_theme", "classic"], ["apFont", "ry_font", "normal"], ["apDeco", "ry_deco", "heart"], ["apAcc", "ry_accent", "#1a6fe8"], ["apSize", "ry_size", "def"]];
+  const mark = () => groups.forEach(([id, k, d]) => { const v = localStorage.getItem(k) || d; $(id).querySelectorAll("button").forEach((b) => b.classList.toggle("sel", b.dataset.v === v)); });
+  groups.forEach(([id, k]) => $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { localStorage.setItem(k, b.dataset.v); RYS.apply(); mark(); })));
+  $("apCache").onclick = (e) => { e.preventDefault(); $("clearCache").click(); };
+  $("apReset").onclick = async (e) => { e.preventDefault(); if (await uiConfirm("ဆက်တင်တွေ မူလအတိုင်း ပြန်ထားမလား?", "↺")) { groups.forEach(([, k]) => localStorage.removeItem(k)); RYS.apply(); mark(); toast("မူလအတိုင်း ပြန်ထားပြီး", "ok"); } };
+  mark();
 })();
