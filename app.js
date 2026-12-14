@@ -160,7 +160,7 @@ document.querySelectorAll(".chip.tog").forEach((c) => (c.onclick = () => { const
 
 // ---------- pages ----------
 let MODE = "home";
-const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings", hist: "မှတ်တမ်း", profile: "Profile", appset: "Settings" };
+const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", song: "AI သီချင်း", settings: "Settings", hist: "မှတ်တမ်း", profile: "Profile", appset: "Settings" };
 function openMenu(o) { $("drawer").classList.toggle("open", o); $("shade").classList.toggle("hidden", !o); }
 $("menuBtn").onclick = () => openMenu(true);
 $("shade").onclick = () => openMenu(false);
@@ -1146,4 +1146,67 @@ function blurRect() {
   $("tlTo").onclick = openSheet;
   const saved = localStorage.getItem("ry_tgt");
   setT(saved || (TL.find((t) => t[1] === sel.value) || TL[0])[0], false);
+})();
+
+
+// ---------- v58 AI song ----------
+(function () {
+  const STY = { pop: "catchy modern pop", ballad: "emotional slow ballad, piano and strings", rock: "energetic rock, electric guitars and drums", hiphop: "hip-hop beat with rap verses and a sung hook", lofi: "chill lo-fi, soft drums, warm keys", folk: "traditional Myanmar folk style with saung harp and pat waing feel" };
+  const VOX = { m: "male lead vocal", f: "female lead vocal", d: "male and female duet", i: "instrumental only, no vocals" };
+  const btnBusy = (b, on) => { b.disabled = on; b.style.opacity = on ? ".6" : ""; };
+  $("sgWrite").onclick = async () => {
+    const topic = $("sgTopic").value.trim();
+    if (!topic) return uiAlert("ဘာအကြောင်း သီချင်းလဲ ရေးထည့်ပါ", "🎵");
+    const lang = $("sgLang").value, inst = $("sgVoice").value === "i";
+    const prompt = `Write an ORIGINAL song (never copy existing lyrics) in ${lang} about: ${topic}.\nGenre: ${STY[$("sgStyle").value]}. Vocals: ${VOX[$("sgVoice").value]}.\n` +
+      (inst ? "It is instrumental: lyrics must be an empty string.\n" : "Use section tags [Verse 1] [Chorus] [Verse 2] [Bridge] [Chorus]. Natural, singable, rhyming where the language allows. About 2-3 minutes long.\n") +
+      `Return JSON: {"title": "...", "style": "short English music style prompt with genre, instruments, BPM, mood, vocal type (no artist names)", "lyrics": "..."}`;
+    btnBusy($("sgWrite"), true);
+    try {
+      let j, err;
+      for (const m of [...new Set([$("textModel").value.trim(), "gemini-3.8-flash", "gemini-3.6-flash"])]) {
+        try { j = await gemini(m, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.9 } }); break; } catch (e) { err = e; if (e.net) throw e; }
+      }
+      if (!j) throw err || new Error("?");
+      const t = j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+      const o = JSON.parse(t.replace(/^```json|```$/g, "").trim());
+      $("sgTitle").value = o.title || ""; $("sgPrompt").value = o.style || ""; $("sgLyrics").value = o.lyrics || "";
+      toast("✅ သီချင်းစာ ရပြီ", "ok");
+    } catch (e) { uiAlert(String(e.message || e)); }
+    btnBusy($("sgWrite"), false);
+  };
+  const fullPrompt = () => {
+    const st = $("sgPrompt").value.trim() || `${STY[$("sgStyle").value]}, ${VOX[$("sgVoice").value]}`;
+    const ly = $("sgLyrics").value.trim();
+    return `Create a full song${$("sgTitle").value.trim() ? ` called "${$("sgTitle").value.trim()}"` : ""}.\nStyle: ${st}\n` + (ly ? `Sing these lyrics in ${$("sgLang").value}:\n\n${ly}` : "Instrumental only, no vocals.");
+  };
+  $("sgGem").onclick = async () => {
+    if (!$("sgLyrics").value.trim() && $("sgVoice").value !== "i") return uiAlert("သီချင်းစာ အရင်ရေးပါ (သို့) ✍️ နှိပ်ပါ", "🎵");
+    try { await navigator.clipboard.writeText(fullPrompt()); toast("📋 ကူးပြီး – Gemini မှာ Paste လုပ်ပါ", "ok"); } catch { uiAlert("Copy မရဘူး – စာကို ကိုယ်တိုင်ကူးပါ"); }
+    setTimeout(() => window.open("https://gemini.google.com/app", "_blank"), 400);
+  };
+  const findAudio = (o) => { if (!o || typeof o !== "object") return null; if (o.type === "audio" && o.data) return o; if (o.inlineData?.data && /audio/.test(o.inlineData.mimeType || "")) return { data: o.inlineData.data, mime_type: o.inlineData.mimeType }; for (const v of Object.values(o)) { const r = findAudio(v); if (r) return r; } return null; };
+  $("sgLyria").onclick = async () => {
+    if (!$("sgLyrics").value.trim() && $("sgVoice").value !== "i") return uiAlert("သီချင်းစာ အရင်ရေးပါ (သို့) ✍️ နှိပ်ပါ", "🎵");
+    if (!(await uiConfirm("Lyria 3.5 က အလကား မရပါ – billing ဖွင့်ထားတဲ့ key ဆို တစ်ပုဒ် $0.08 ကျမယ်။ Free key ဆို error ပြမယ်။ ဆက်လုပ်မလား?", "🎶"))) return;
+    const ks = keys(); if (!ks.length) return uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑");
+    btnBusy($("sgLyria"), true); toast("🎶 သီချင်းထုတ်နေတယ် (၁-၂ မိနစ်)...");
+    let last = "";
+    for (const k of ks) {
+      try {
+        const r = await fetch(`${geminiBase()}/v1beta/interactions?key=${encodeURIComponent(k)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "lyria-3.5", input: fullPrompt() }) });
+        const t = await r.text();
+        if (!r.ok) { last = `${r.status}: ${t.slice(0, 160)}`; continue; }
+        const au = findAudio(JSON.parse(t));
+        if (!au) { last = "audio မပါ"; continue; }
+        const bin = Uint8Array.from(atob(au.data), (c) => c.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bin], { type: au.mime_type || "audio/mpeg" }));
+        $("sgAudio").src = url; $("sgAudio").classList.remove("hidden");
+        $("sgDl").href = url; $("sgDl").download = ($("sgTitle").value.trim() || "recapyoon_song") + ".mp3"; $("sgDl").classList.remove("hidden");
+        toast("✅ သီချင်း ရပြီ", "ok"); btnBusy($("sgLyria"), false); return;
+      } catch (e) { last = String(e.message || e); }
+    }
+    btnBusy($("sgLyria"), false);
+    uiAlert((/40[13]|429|billing|free tier|quota/i.test(last) ? "💳 ဒီ key မှာ billing မဖွင့်ထားလို့ မရပါ – 📋 Gemini မှာ အလကား ထုတ်တဲ့ ခလုတ်ကို သုံးပါ\n\n" : "❌ မရဘူး\n\n") + last);
+  };
 })();
