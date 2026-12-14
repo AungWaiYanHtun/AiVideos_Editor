@@ -989,11 +989,11 @@ function blurRect() {
 
 // ---------- v44 UI language (Gemini translates the UI; English is primary) ----------
 (function () {
-  const LANGS = [["en","English","English"],["my","Burmese","မြန်မာ"],["th","Thai","ไทย"],["zh","Chinese (Simplified)","简体中文"],["zh-TW","Chinese (Traditional)","繁體中文"],["ja","Japanese","日本語"],["ko","Korean","한국어"],["vi","Vietnamese","Tiếng Việt"],["id","Indonesian","Bahasa Indonesia"],["ms","Malay","Bahasa Melayu"],["fil","Filipino","Filipino"],["km","Khmer","ខ្មែរ"],["lo","Lao","ລາວ"],["hi","Hindi","हिन्दी"],["bn","Bengali","বাংলা"],["ta","Tamil","தமிழ்"],["te","Telugu","తెలుగు"],["mr","Marathi","मराठी"],["gu","Gujarati","ગુજરાતી"],["kn","Kannada","ಕನ್ನಡ"],["ml","Malayalam","മലയാളം"],["ur","Urdu","اردو"],["ne","Nepali","नेपाली"],["si","Sinhala","සිංහල"],["ar","Arabic","العربية"],["fa","Persian","فارسی"],["he","Hebrew","עברית"],["tr","Turkish","Türkçe"],["ru","Russian","Русский"],["uk","Ukrainian","Українська"],["pl","Polish","Polski"],["cs","Czech","Čeština"],["ro","Romanian","Română"],["hu","Hungarian","Magyar"],["el","Greek","Ελληνικά"],["bg","Bulgarian","Български"],["de","German","Deutsch"],["fr","French","Français"],["es","Spanish","Español"],["pt","Portuguese","Português"],["it","Italian","Italiano"],["nl","Dutch","Nederlands"],["sv","Swedish","Svenska"],["da","Danish","Dansk"],["no","Norwegian","Norsk"],["fi","Finnish","Suomi"],["sw","Swahili","Kiswahili"]];
+  const LANGS = [["en","English","English"],["my","Burmese","မြန်မာ"],["ru","Russian","Русский"],["es","Spanish","Español"]];
   const RTL = ["ar","fa","he","ur"];
   const orig = new WeakMap(), origAttr = new WeakMap();
   const SKIP = "script,style,textarea,input,select,option,code,pre,#log,[translate=no],.notr";
-  let lang = localStorage.getItem("ry_lang") || "en", dict = {}, busy = false, timer = 0, fillProg = null;
+  let lang = ["en","my","ru","es"].includes(localStorage.getItem("ry_lang")) ? localStorage.getItem("ry_lang") : "en", dict = {}, busy = false, timer = 0, fillProg = null;
   const load = () => { try { dict = JSON.parse(localStorage.getItem("ry_i18n2_" + lang) || "{}"); } catch { dict = {}; } };
   const need = (s) => /\p{L}/u.test(s) && s.trim().length > 0 && s.length < 400;
   function collect() {
