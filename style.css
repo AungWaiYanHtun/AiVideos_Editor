@@ -465,3 +465,6 @@ button.big,#btnStart,#btnTTS{font-weight:700!important}
 .pnote{font-size:11.5px!important;color:var(--mut)!important;margin:12px 0 4px!important;text-align:center}
 .prows i{font-size:17px!important;line-height:34px!important;box-shadow:none!important}
 body.dark .prows i{filter:saturate(1.2) brightness(.85)}
+/* v57 tile subtitles: no "..." cut, up to 2 lines */
+.ft small{white-space:normal!important;overflow:hidden!important;text-overflow:clip!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35!important;min-height:2.7em}
+.hempty{text-align:center;font-size:13px!important;font-weight:500;color:var(--mut)!important;padding:14px 4px!important;margin:0}

@@ -813,7 +813,9 @@ $("clearCache").onclick = async () => {
 // ---------- v32 home ----------
 async function renderHomeHist() {
   const box = $("homeHist"); if (!box) return;
+  const tok = (renderHomeHist.t = (renderHomeHist.t || 0) + 1);
   const ks = (await idb.keys()).filter((k) => String(k).startsWith("h:")).sort().reverse().slice(0, 3);
+  if (tok !== renderHomeHist.t) return;
   box.innerHTML = ks.length ? "" : "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>";
   ks.forEach(async (k, i) => {
     const it = await idb.get(k); if (!it) return;
