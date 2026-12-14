@@ -60,8 +60,8 @@ function syncKeys() {
 }
 $("addKey").onclick = () => { syncKeys(); renderKeys(true); const ins = document.querySelectorAll("#keyList input"); const last = ins[ins.length - 1]; last.type = "text"; last.focus(); };
 $("pasteKeys").onclick = async () => {
-  try { const t = await navigator.clipboard.readText(); const found = t.match(/(AIza[0-9A-Za-z_\-]{30,}|AQ\.[0-9A-Za-z_\-.]{20,})/g) || []; if (!found.length) return alert("Clipboard ထဲမှာ key မတွေ့ဘူး"); $("keys").value += "\n" + found.join("\n"); syncKeys(); log(`✅ Key ${found.length} ခု ထည့်ပြီး`); }
-  catch { alert("Paste ခွင့်မရဘူး – အကွက်ထဲ ကိုယ်တိုင်ကူးထည့်ပါ"); }
+  try { const t = await navigator.clipboard.readText(); const found = t.match(/(AIza[0-9A-Za-z_\-]{30,}|AQ\.[0-9A-Za-z_\-.]{20,})/g) || []; if (!found.length) return uiAlert("Clipboard ထဲမှာ key မတွေ့ဘူး"); $("keys").value += "\n" + found.join("\n"); syncKeys(); log(`✅ Key ${found.length} ခု ထည့်ပြီး`); }
+  catch { uiAlert("Paste ခွင့်မရဘူး – အကွက်ထဲ ကိုယ်တိုင်ကူးထည့်ပါ"); }
 };
 $("saveKeys").onclick = () => {
   syncKeys();
@@ -90,8 +90,43 @@ $("origVol").value = localStorage.getItem("dm_ov") ?? "0"; $("origVolV").textCon
 $("origVol").oninput = () => (localStorage.setItem("dm_ov", $("origVol").value), $("origVolV").textContent = $("origVol").value + "%");
 
 function keys() { return $("keys").value.split(/\s+/).map((s) => s.trim()).filter(Boolean); }
-function log(m) { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; }
-function prog(p) { $("bar").style.width = Math.max(0, Math.min(100, p)) + "%"; }
+// ---------- popups ----------
+function toast(m, t = "info") {
+  let box = $("toasts"); if (!box) { box = document.createElement("div"); box.id = "toasts"; document.body.appendChild(box); }
+  const el = document.createElement("div"); el.className = "toast " + t; el.textContent = m;
+  box.appendChild(el); requestAnimationFrame(() => el.classList.add("in"));
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.remove("in"); setTimeout(() => el.remove(), 300); }, t === "err" ? 6000 : 3200);
+  el.onclick = () => el.remove();
+}
+function uiModal({ icon = "💬", title = "", text = "", ok = "OK", cancel = "", extra = null }) {
+  return new Promise((res) => {
+    const sh = document.createElement("div"); sh.className = "mshade";
+    sh.innerHTML = `<div class="modal"><div class="micon">${icon}</div><h3></h3><p></p><div class="mbtns"></div></div>`;
+    sh.querySelector("h3").textContent = title; sh.querySelector("p").textContent = text;
+    const bt = sh.querySelector(".mbtns");
+    const close = (v) => { sh.classList.remove("in"); setTimeout(() => sh.remove(), 200); res(v); };
+    if (extra) bt.appendChild(extra);
+    if (cancel) { const c = document.createElement("button"); c.className = "mbtn ghost2"; c.textContent = cancel; c.onclick = () => close(false); bt.appendChild(c); }
+    const o = document.createElement("button"); o.className = "mbtn"; o.textContent = ok; o.onclick = () => close(true); bt.appendChild(o);
+    sh.onclick = (e) => { if (e.target === sh) close(false); };
+    document.body.appendChild(sh); requestAnimationFrame(() => sh.classList.add("in"));
+  });
+}
+const uiAlert = (text, icon = "⚠️") => uiModal({ icon, title: "", text });
+const uiConfirm = (text, icon = "🗑️") => uiModal({ icon, title: "", text, ok: "ဟုတ်ကဲ့", cancel: "မလုပ်တော့ဘူး" });
+function pill(on) {
+  let p = $("fpill"); if (!p) { p = document.createElement("div"); p.id = "fpill"; p.innerHTML = '<i class="spin"></i><span></span><b>0%</b>'; p.onclick = () => $("log").scrollIntoView({ behavior: "smooth", block: "center" }); document.body.appendChild(p); }
+  p.classList.toggle("in", on);
+}
+function log(m) {
+  $("log").textContent += m + "\n"; $("log").scrollTop = 1e9;
+  const s = String(m), p = $("fpill"); if (p) p.querySelector("span").textContent = s.slice(0, 40);
+  if (/^❌/.test(s)) toast(s.replace(/^❌\s*/, ""), "err");
+  else if (/^✅/.test(s) && !/ပြီးပါပြီ/.test(s)) toast(s, "ok");
+  else if (/^(⚠️|🌐|⏳|🧹)/.test(s)) toast(s, "warn");
+}
+function prog(p) { const v = Math.max(0, Math.min(100, p)); $("bar").style.width = v + "%"; const f = $("fpill"); if (f) f.querySelector("b").textContent = Math.round(v) + "%"; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- chips ----------
@@ -131,7 +166,7 @@ $("shade").onclick = () => openMenu(false);
 function route() {
   MODE = (location.hash || "#home").slice(1);
   if (!TITLES.hasOwnProperty(MODE)) MODE = "home";
-  if (MODE !== "home" && MODE !== "settings" && !keys().length) { location.hash = "#settings"; alert("Gemini API key အရင်ထည့်ပါ"); return; }
+  if (MODE !== "home" && MODE !== "settings" && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
   document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE)));
   document.querySelectorAll("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + MODE));
   $("pageTitle").textContent = TITLES[MODE];
@@ -685,6 +720,8 @@ async function build(withVoice) {
   const a = $("dl"); a.href = url; a.download = (withVoice ? "dubbed_" : "subbed_") + (file.name.replace(/\.\w+$/, "")) + ".mp4"; a.classList.remove("hidden"); a.textContent = "⬇️ Video Download";
   prog(100);
   log("✅ ပြီးပါပြီ!");
+  { const d = document.createElement("a"); d.className = "mbtn ghost2"; d.href = url; d.download = a.download; d.textContent = "⬇️ Download";
+    uiModal({ icon: "🎉", title: "Video ရပါပြီ!", text: a.download, ok: "▶️ ကြည့်မယ်", extra: d }).then((v) => { if (v) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.play().catch(() => {}); } }); }
   idb.set("h:" + Date.now(), { name: a.download, blob: new Blob([data.buffer], { type: "video/mp4" }) }).then(renderHist);
 }
 // ---------- History ----------
@@ -699,14 +736,14 @@ async function renderHist() {
     const url = URL.createObjectURL(it.blob), [pl, del] = row.querySelectorAll("button"), dl = row.querySelector("a");
     dl.href = url; dl.download = it.name;
     pl.onclick = () => { const r = $("result"); r.src = url; r.classList.add("show"); r.scrollIntoView({ behavior: "smooth" }); r.play(); };
-    del.onclick = async () => { if (confirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist();
+    del.onclick = async () => { if (await uiConfirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist();
 // Google/mp3 အသံဟောင်းတွေ အလိုလို ရှင်း
 (async () => { let n = 0; for (const k of await idb.keys()) if (String(k).startsWith("t:")) { const v = await idb.get(k); if (v && (v.g || (v.ext === "mp3" && !v.e))) { await idb.del(k); n++; } } if (n) log(`🧹 Google အသံဟောင်း ${n} ကြောင်း ဖျက်ပြီး`); })(); } };
     box.appendChild(row);
   }
 }
 $("clearCache").onclick = async () => {
-  if (!confirm("သိမ်းထားတဲ့ အသံ/စာကြောင်း cache အကုန်ဖျက်မလား? (History video တွေ မဖျက်ဘူး)")) return;
+  if (!await uiConfirm("သိမ်းထားတဲ့ အသံ/စာကြောင်း cache အကုန်ဖျက်မလား? (History video တွေ မဖျက်ဘူး)")) return;
   for (const k of await idb.keys()) if (/^(t:|v:)/.test(String(k))) await idb.del(k);
   ttsCache.clear(); log("🧹 Cache ဖျက်ပြီး – နောက်တစ်ခါ အသံအသစ်ကနေ ပြန်လုပ်မယ်");
 };
@@ -740,9 +777,9 @@ $("btnTTS").onclick = () => run(async () => {
 
 async function run(fn) {
   if (busy) return log("⏳ လုပ်နေတုန်းပါ၊ ခဏစောင့်ပါ");
-  busy = true; document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  busy = true; document.querySelectorAll("button").forEach((b) => (b.disabled = true)); pill(true); prog(0);
   try { await fn(); } catch (e) { console.error(e); log("❌ " + (e.message || e)); }
-  finally { busy = false; document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+  finally { busy = false; pill(false); document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
 }
 function fmt(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
 route();
