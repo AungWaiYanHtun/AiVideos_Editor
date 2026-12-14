@@ -53,6 +53,21 @@
   <a href="#dub" class="fab" aria-label="New">+</a>
 </section>
 
+<section class="card prof" data-p="profile">
+  <div class="pav"><img id="pImg" alt=""><span id="pIni">R</span><label class="pplus" for="pFile">+</label><input type="file" id="pFile" accept="image/*" class="hidden"></div>
+  <div class="pname"><b id="pName">RecapYoon User</b><span class="pbadge">Creator</span></div>
+  <p class="pid" id="pId"></p>
+  <div class="pbtns"><a href="#settings">🔑 API Key</a><button type="button" id="pEdit">✏️ Edit Info</button><a href="#settings">⚙️ Settings</a></div>
+  <div class="pstat"><div><b id="psV">0</b><small>Video</small></div><div><b id="psK">0</b><small>Gemini key</small></div><div><b id="psS">0 MB</b><small>သိမ်းထား</small></div></div>
+  <div class="prows">
+    <a href="#settings"><i style="background:#f0aa28">G</i><span>Gemini Keys</span><em id="prK">0 ›</em></a>
+    <a href="#dub"><i style="background:#1a6fe8">V</i><span id="prV">အသံ</span><em>›</em></a>
+    <a href="#hist"><i style="background:#7850c8">▶</i><span>မှတ်တမ်း</span><em id="prH">0 ›</em></a>
+    <a href="#" id="prC"><i style="background:#dc465a">C</i><span>Cache ဖျက်</span><em>›</em></a>
+  </div>
+  <p class="pnote">ဖုန်းထဲမှာပဲ သိမ်းတယ် – login မလို</p>
+</section>
+
 <section class="card" data-p="settings">
   <h2>🔑 Gemini API Keys</h2>
   <textarea id="keys" class="hidden"></textarea>
@@ -228,7 +243,7 @@
 <nav class="bnav">
   <a href="#home" data-n="home"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>ပင်မ</a>
   <a href="#hist" data-n="hist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>မှတ်တမ်း</a>
-  <a href="#settings" data-n="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>ဆက်တင်</a>
+  <a href="#profile" data-n="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/></svg>Profile</a>
 </nav>
 </main>
 <script type="module" src="app.js"></script>

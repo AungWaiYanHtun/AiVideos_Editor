@@ -160,18 +160,18 @@ document.querySelectorAll(".chip.tog").forEach((c) => (c.onclick = () => { const
 
 // ---------- pages ----------
 let MODE = "home";
-const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings", hist: "မှတ်တမ်း" };
+const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", settings: "Settings", hist: "မှတ်တမ်း", profile: "Profile" };
 function openMenu(o) { $("drawer").classList.toggle("open", o); $("shade").classList.toggle("hidden", !o); }
 $("menuBtn").onclick = () => openMenu(true);
 $("shade").onclick = () => openMenu(false);
 function route() {
   MODE = (location.hash || "#home").slice(1);
   if (!TITLES.hasOwnProperty(MODE)) MODE = "home";
-  if (!["home", "settings", "hist"].includes(MODE) && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
+  if (!["home", "settings", "hist", "profile"].includes(MODE) && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
   document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE)));
   document.querySelectorAll("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + MODE));
   $("pageTitle").textContent = TITLES[MODE];
-  document.querySelectorAll(".bnav a").forEach((x) => x.classList.toggle("on", x.dataset.n === MODE || (x.dataset.n === "home" && !["hist", "settings"].includes(MODE))));
+  document.querySelectorAll(".bnav a").forEach((x) => x.classList.toggle("on", x.dataset.n === MODE || (x.dataset.n === "profile" && MODE === "settings") || (x.dataset.n === "home" && !["hist", "settings", "profile"].includes(MODE))));
   const recap = MODE === "recap";
   $("recapBox").classList.toggle("hidden", !recap);
   $("sourceBox").classList.toggle("hidden", recap);
@@ -181,6 +181,7 @@ function route() {
   syncChips();
   document.querySelectorAll(".num").forEach((n) => (n.style.display = MODE === "tts" ? "none" : ""));
   openMenu(false);
+  if (MODE === "profile") setTimeout(() => window.renderProfile?.(), 0);
   scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
@@ -936,4 +937,35 @@ function blurRect() {
   const q = () => { if (!raf) raf = requestAnimationFrame(chk); };
   addEventListener("scroll", q, { passive: true }); addEventListener("resize", q); addEventListener("hashchange", () => setTimeout(q, 50));
   v.addEventListener("loadedmetadata", q); v.addEventListener("emptied", () => { pw.classList.remove("float"); sp.style.height = "0"; });
+})();
+
+// ---------- v41 Profile ----------
+(function () {
+  let id = localStorage.getItem("dm_pid"); if (!id) { id = "RY-" + Math.floor(10000 + Math.random() * 90000); localStorage.setItem("dm_pid", id); }
+  const paint = () => {
+    const nm = localStorage.getItem("dm_pname") || "RecapYoon User", img = localStorage.getItem("dm_pimg");
+    $("pName").textContent = nm; $("pIni").textContent = (nm.trim()[0] || "R").toUpperCase(); $("pId").textContent = "ID: " + id;
+    $("pImg").style.display = img ? "block" : "none"; if (img) $("pImg").src = img; $("pIni").style.display = img ? "none" : "";
+  };
+  window.renderProfile = async () => {
+    paint();
+    const k = keys().length; $("psK").textContent = k; $("prK").textContent = k + " ›";
+    const n = (await idb.keys()).filter((x) => String(x).startsWith("h:")).length; $("psV").textContent = n; $("prH").textContent = n + " ›";
+    try { const e = await navigator.storage.estimate(); $("psS").textContent = (e.usage / 1048576).toFixed(0) + " MB"; } catch { $("psS").textContent = "-"; }
+    $("prV").textContent = "အသံ – " + ($("engine").value === "edge" ? "Edge (Thiha/Nilar)" : "Gemini");
+  };
+  $("pFile").onchange = () => {
+    const f = $("pFile").files[0]; if (!f) return;
+    const im = new Image(), u = URL.createObjectURL(f);
+    im.onload = () => { const c = document.createElement("canvas"), s = 256, m = Math.min(im.width, im.height); c.width = c.height = s;
+      c.getContext("2d").drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, s, s);
+      localStorage.setItem("dm_pimg", c.toDataURL("image/jpeg", 0.85)); URL.revokeObjectURL(u); paint(); toast("ပုံ ပြောင်းပြီး", "ok"); };
+    im.src = u;
+  };
+  $("pEdit").onclick = async () => {
+    const inp = document.createElement("input"); inp.value = localStorage.getItem("dm_pname") || ""; inp.placeholder = "နာမည်"; inp.maxLength = 24; inp.className = "pin";
+    if (await uiModal({ icon: "✏️", title: "နာမည် ပြင်မယ်", ok: "သိမ်းမယ်", cancel: "မလုပ်တော့ဘူး", extra: inp }) && inp.value.trim()) { localStorage.setItem("dm_pname", inp.value.trim()); paint(); toast("သိမ်းပြီး", "ok"); }
+  };
+  $("prC").onclick = (e) => { e.preventDefault(); $("clearCache").click(); };
+  paint();
 })();
