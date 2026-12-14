@@ -387,3 +387,45 @@ body:not([data-font=normal]) button,body:not([data-font=normal]) input,body:not(
 .tlquick .chip.on{outline:2px solid var(--blue);background:var(--pick)!important;color:var(--blue)!important}
 .tlsheet{width:100%}.tlsearch{width:100%;margin:0 0 8px!important;border-radius:12px!important;font-size:13px!important;padding:9px 12px!important}
 .tlsheet .lgi b{display:flex;align-items:center;gap:4px}
+/* v50 crisp, even text (Group City style) */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;letter-spacing:.1px}
+body *{font-variant-numeric:inherit;font-feature-settings:inherit}
+/* one font for everything when a font is chosen */
+body:not([data-font=normal]) :where(h1,h2,h3,h4,b,strong,small,span,em,i,a,label,p,div,button,input,select,textarea,summary,.chip,.ft b,.ft small,.ft em,.ft i,.bnav a,.pbadge,.tgbar .brand){font-family:inherit!important}
+/* steady weights: titles bold, body medium, hints regular */
+body{font-weight:500}
+h1,h2,h3,.ft b,.prows span,.pname b,.bnav a,.chip,button,summary{font-weight:700}
+small,.small,.ft small,.lbl,.pstat small{font-weight:500}
+body[data-font=elegant],body[data-font=eitalic],body[data-font=serif]{font-weight:600}
+body[data-font=elegant] :where(h1,h2,h3,.ft b,.prows span,.pname b,button,.chip,.bnav a),body[data-font=eitalic] :where(h1,h2,h3,.ft b,.prows span,.pname b,button,.chip,.bnav a){font-weight:800}
+/* even line heights so mixed Burmese/Latin lines align */
+.ft b,.ft small,.prows span,.chip,.bnav a,.pbtns a,.pbtns button,.kchip{line-height:1.35}
+.ft small{display:block;margin-top:3px;opacity:1}
+/* better contrast for muted text on dark themes */
+body.dark{--mut:color-mix(in srgb,var(--ink) 62%,transparent)}
+body.dark .small,body.dark small{color:var(--mut)}
+/* badge/icon text stays clean sans */
+.ft i,.prows i,.lgc,.pbadge{font-family:"Noto Sans Myanmar",system-ui,sans-serif!important;font-style:normal!important;letter-spacing:0}
+/* v51 pretty buttons (Group City style) */
+button,.ft em,.pbtns a,.hist button,.hb,.mbtn,.chip{transition:transform .12s ease,box-shadow .2s ease,filter .2s ease;-webkit-tap-highlight-color:transparent}
+button:active,.ft em:active,.pbtns a:active,.chip:active{transform:scale(.96)}
+/* main action buttons: full pill, accent, soft glow */
+button.big,#btnStart,#btnTTS,.mbtn:not(.ghost2){background:var(--blue)!important;color:#fff!important;border:0!important;border-radius:999px!important;padding:12px 18px!important;font-size:15px!important;font-weight:800!important;letter-spacing:.2px;box-shadow:0 6px 16px -6px var(--blue),inset 0 1px 0 #ffffff33!important}
+button.big:disabled{filter:grayscale(.5) opacity(.6);box-shadow:none!important}
+.mbtn.ghost2{background:var(--soft)!important;color:var(--ink)!important;border:0!important;border-radius:999px!important;font-weight:700!important}
+/* Open badges on home tiles */
+.ft em{border-radius:999px!important;padding:4px 14px!important;font-style:normal!important;font-weight:800!important;font-size:12px!important;color:#fff!important;background:var(--c)!important;box-shadow:0 4px 12px -5px var(--c)}
+/* chips: pill, clear selected state */
+.chip{border-radius:999px!important;border:1.5px solid transparent!important;padding:7px 14px!important;font-size:12.5px!important;font-weight:700!important;background:var(--soft)!important;color:var(--ink)!important}
+.chip.on{background:var(--pick)!important;color:var(--blue)!important;border-color:var(--blue)!important}
+/* profile action buttons */
+.pbtns a,.pbtns button{border-radius:14px!important;padding:10px 4px!important;font-weight:700!important;background:var(--card)!important;border:1px solid var(--line)!important;box-shadow:0 2px 8px -4px #0004!important}
+/* small round buttons (history, view) */
+.hist button,.hh>button,.hb{border-radius:999px!important;font-weight:800!important;box-shadow:0 4px 10px -6px var(--blue)}
+.hh>button{background:var(--blue)!important;color:#fff!important;border:0!important;padding:7px 18px!important}
+/* floating + button */
+.fab{box-shadow:0 10px 24px -8px var(--blue)!important}
+/* language To button and quick chips */
+.tlbox.to .tlsel{border-radius:999px!important}
+.tlquick .chip.on{outline:0!important}
