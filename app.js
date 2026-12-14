@@ -994,7 +994,7 @@ function blurRect() {
   const orig = new WeakMap(), origAttr = new WeakMap();
   const SKIP = "script,style,textarea,input,select,option,code,pre,#log,[translate=no],.notr";
   let lang = localStorage.getItem("ry_lang") || "en", dict = {}, busy = false, timer = 0, fillProg = null;
-  const load = () => { try { dict = JSON.parse(localStorage.getItem("ry_i18n_" + lang) || "{}"); } catch { dict = {}; } };
+  const load = () => { try { dict = JSON.parse(localStorage.getItem("ry_i18n2_" + lang) || "{}"); } catch { dict = {}; } };
   const need = (s) => /\p{L}/u.test(s) && s.trim().length > 0 && s.length < 400;
   function collect() {
     const out = [];
@@ -1021,14 +1021,14 @@ function blurRect() {
     try {
       for (let i = 0; i < miss.length; i += 60) {
         const part = miss.slice(i, i + 60);
-        const prompt = `Translate each string of this app UI (a video dubbing app called RecapYoon) into ${name}. Keep emojis, numbers, symbols, brand names (RecapYoon, Gemini, Edge, Thiha, Nilar, API, MB, HD) and technical terms short and natural for buttons/labels. If a string is already in ${name}, return it unchanged. Return ONLY a JSON array of the same length and order.\n` + JSON.stringify(part);
+        const prompt = `You translate the UI of a mobile video dubbing app into ${name}. Translate EVERY string fully into ${name}, including common English UI words such as Home, Profile, Settings, History, Video, Key, Language, Edit Info, Loading, Confirm, Cancel, Close, Small, Default, Large, Themes, Font, Appearance, Accent color, Text size. Do NOT translate only these proper names: RecapYoon, Gemini, Edge, Thiha, Nilar, RY, MB, HD, API. Keep emojis, numbers and symbols. Keep it short like real app buttons. If a string is already written in ${name}, return it unchanged. Return ONLY a JSON array of strings, same length and order.\n` + JSON.stringify(part);
         let j;
         for (const m of [...new Set([$("textModel").value.trim(), "gemini-3.6-flash"])]) {
           try { j = await gemini(m, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }); break; } catch (e) { if (e.net) throw e; }
         }
         const arr = JSON.parse(j?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "[]");
         if (Array.isArray(arr)) part.forEach((k, x) => { if (typeof arr[x] === "string" && arr[x].trim()) dict[k] = arr[x].trim(); });
-        localStorage.setItem("ry_i18n_" + lang, JSON.stringify(dict));
+        localStorage.setItem("ry_i18n2_" + lang, JSON.stringify(dict));
         if (fillProg) fillProg(Math.min(i + 60, miss.length), miss.length); else paint();
       }
     } catch (e) { console.warn("i18n", e); }
