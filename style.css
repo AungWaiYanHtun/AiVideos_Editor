@@ -277,3 +277,9 @@ details.card.adv{display:none!important}
 .pwrap.float{position:fixed;left:50%;transform:translateX(-50%);z-index:45;width:auto;max-width:94vw;border-radius:12px;box-shadow:0 8px 24px #0005;background:#000;animation:pwIn .2s ease}
 .pwrap.float video{height:34vh!important;width:auto!important;max-width:94vw;border-radius:12px}
 @keyframes pwIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+/* v40 compact engine tiles + effect chips */
+.tiles .chip{min-height:0!important;flex-direction:row!important;gap:6px;padding:7px 6px!important;font-size:13px!important;border-radius:12px!important}
+.tiles .chip i{font-size:16px!important;line-height:1!important}
+.tiles{gap:8px!important;margin-top:6px!important}
+.card .chips:not(.tiles) .chip{padding:4px 10px!important;font-size:12px!important;border-radius:10px!important;min-height:0!important;line-height:1.5}
+.card .chips:not(.tiles){gap:6px!important}
