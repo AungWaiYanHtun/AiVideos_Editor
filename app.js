@@ -116,7 +116,7 @@ function syncChips() {
   voiceChips("maleChips", "maleVoice", POP_M);
   voiceChips("femaleChips", "femaleVoice", POP_F);
 }
-document.querySelectorAll(".chips[data-for]").forEach((g) => g.querySelectorAll(".chip").forEach((c) => (c.onclick = () => {
+document.querySelectorAll(".chips[data-for]").forEach((g) => g.querySelectorAll("button.chip").forEach((c) => (c.onclick = () => {
   const sel = $(g.dataset.for); sel.value = c.dataset.v; sel.dispatchEvent(new Event("change")); syncChips();
 })));
 document.querySelectorAll(".chip.tog").forEach((c) => (c.onclick = () => { const cb = $(c.dataset.cb); cb.checked = !cb.checked; cb.onchange?.(); syncChips(); }));
@@ -607,6 +607,7 @@ async function build(withVoice) {
     vf.push(`${vlabel}split[vb0][vb1]`, `[vb1]crop=iw:ih*${bh}:0:ih*${by},boxblur=20:3[vbb]`, `[vb0][vbb]overlay=0:H*${by}[vblur]`);
     vlabel = "[vblur]";
   }
+  if ($("borderOn").checked) { vf.push(`${vlabel}drawbox=x=0:y=0:w=iw:h=ih:color=0x8b5cf6@1:t=16[vbd]`); vlabel = "[vbd]"; }
   // subtitles
   if ($("subOn").checked) {
     log("💬 စာတန်းပုံတွေ ဆွဲနေတယ်...");

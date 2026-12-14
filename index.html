@@ -94,9 +94,10 @@
 
 <section class="card" data-p="dub recap tts">
   <h2>🔊 <span class="num">2. </span>အသံ</h2>
-  <div class="chips seg2" data-for="engine">
-    <button type="button" class="chip" data-v="gemini">✨ Gemini</button>
-    <button type="button" class="chip" data-v="edge">🌐 Edge</button>
+  <div class="chips tiles" data-for="engine">
+    <button type="button" class="chip" data-v="gemini"><i>✨</i>Gemini</button>
+    <button type="button" class="chip" data-v="edge"><i>🌐</i>Edge</button>
+    <a class="chip tilelink" href="#sub"><i>📝</i>စာတန်းသာ</a>
   </div>
   <div id="gemBox">
     <p class="lbl">👨 ယောကျ်ားအသံ</p>
@@ -108,6 +109,7 @@
     <p class="small">👨 Thiha နဲ့ 👩 Nilar – မြန်ပြီး limit မရှိ (Settings မှာ Worker URL လိုတယ်)</p>
     <label>🏃 အမြန်နှုန်း <input type="range" id="edgeRate" min="-30" max="60" value="10"> <span id="edgeRateV">+10%</span></label>
     <label>🎚️ Pitch <input type="range" id="edgePitch" min="-20" max="20" value="0"> <span id="edgePitchV">+0Hz</span></label>
+    <div class="rlbl"><span>နိမ့်</span><span>ပုံမှန်</span><span>မြင့်</span></div>
   </div>
   <button id="btnTest" class="ghost" data-p="dub recap">▶️ အသံစမ်းနားထောင်</button>
   <audio id="testAudio" controls data-p="dub recap"></audio>
@@ -132,6 +134,7 @@
     <button type="button" class="chip tog" data-cb="subOn">💬 စာတန်း</button>
     <button type="button" class="chip tog" data-cb="blurOn">🫧 Blur</button>
     <button type="button" class="chip tog" data-cb="mirror">🪞 Mirror</button>
+    <button type="button" class="chip tog" data-cb="borderOn">🖼️ Border</button>
     <button type="button" class="chip tog" data-cb="muteOrig" data-p="dub recap">🔇 မူရင်းအသံ ဖျောက်</button>
     <button type="button" class="chip tog" data-cb="followEmo" data-p="dub">🎭 မူရင်းအသံအတိုင်း (အော်/ငို/တိုး)</button>
   </div>
@@ -144,14 +147,17 @@
   <pre id="log"></pre>
   <video id="result" controls playsinline></video>
   <a id="dl" class="hidden dlbtn" download>⬇️ Download</a>
-  <details class="histBox"><summary>🗂️ History (လုပ်ထားတဲ့ video တွေ)</summary><div id="hist"></div>
-    <button type="button" id="clearCache" class="ghost">🧹 သိမ်းထားတဲ့ အသံ cache ဖျက် (Google အသံဟောင်းတွေ)</button></details>
   <details id="segBox" class="hidden">
     <summary>📝 စာသား ပြင်မယ် (<span id="segN">0</span> ကြောင်း) – ပြင်ပြီး "စတင်မယ်" ပြန်နှိပ်</summary>
     <div id="segs"></div>
   </details>
 </section>
 
+<section class="card histCard" data-p="dub recap sub">
+  <h2 class="histH">📜 History</h2>
+  <div id="hist"></div>
+  <button type="button" id="clearCache" class="ghost">🧹 သိမ်းထားတဲ့ အသံ cache ဖျက်</button>
+</section>
 <details class="card adv" data-p="dub recap sub">
   <summary>⚙️ အဆင့်မြင့် ဆက်တင်</summary>
   <label>ဘာသာပြန်မယ့်ဘာသာ
@@ -192,7 +198,7 @@
     <label>Blur နေရာ (အပေါ်ကနေ %) <input type="number" id="blurY" value="78" min="0" max="95"></label>
     <label>Blur အမြင့် % <input type="number" id="blurH" value="16" min="3" max="60"></label>
   </div>
-  <div class="hidden"><input type="checkbox" id="subOn" checked><input type="checkbox" id="blurOn"><input type="checkbox" id="mirror"><input type="checkbox" id="followEmo" checked><input type="checkbox" id="muteOrig" checked></div>
+  <div class="hidden"><input type="checkbox" id="subOn" checked><input type="checkbox" id="blurOn"><input type="checkbox" id="mirror"><input type="checkbox" id="borderOn"><input type="checkbox" id="followEmo" checked><input type="checkbox" id="muteOrig" checked></div>
   <label class="chk"><input type="checkbox" id="small720" checked> 720p အထိ ချုံ့မယ် (မြန်တယ်)</label>
   <button id="btnTranscribe" class="ghost">📝 စာသားအရင်ထုတ်ပြီး ပြင်မယ်</button>
   <details>

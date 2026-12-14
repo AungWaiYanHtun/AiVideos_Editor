@@ -75,3 +75,20 @@ details.adv[open] summary{margin-bottom:8px}
 .seg .spk{width:2.6em;text-align:center;font-weight:700}
 
 .histBox{margin-top:12px}.hrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff14}.hrow span{flex:1;word-break:break-all;font-size:14px}.hrow small{opacity:.6}.hrow button,.hrow a{background:#2a2f55;border:0;border-radius:10px;padding:8px 10px;color:#fff;text-decoration:none;font-size:16px}#clearCache{margin-top:10px;width:100%}.muted{opacity:.6}
+
+/* v22 santhit-style polish */
+body{background:radial-gradient(1200px 600px at 50% -200px,#2a1b5c 0%,#0d1020 60%)}
+.card{background:linear-gradient(180deg,#171b38,#13162d);border:1px solid #2a2f5c;border-radius:20px;padding:18px;box-shadow:0 8px 24px #0006}
+h2{font-size:20px;font-weight:700}
+.chips .chip{border-radius:16px;padding:12px 16px;background:#1f2442;border:1px solid #2d3360;transition:.15s}
+.chips .chip.on,.chips .chip.active,.chips .chip[aria-pressed=true]{background:linear-gradient(135deg,#7c3aed,#8b5cf6);border-color:#a78bfa;box-shadow:0 6px 18px #7c3aed66}
+.tiles{display:grid!important;grid-template-columns:repeat(3,1fr);gap:10px}
+.tiles .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:92px;font-size:16px;margin:0;width:100%;text-decoration:none;color:#e8eaf6}
+.tiles .chip i{font-style:normal;font-size:26px;line-height:1.2}
+.tiles .chip.on,.tiles .chip.active{background:linear-gradient(135deg,#0284c7,#0ea5e9);border-color:#38bdf8;box-shadow:0 6px 18px #0ea5e955}
+input[type=range]{width:100%;accent-color:#3b82f6;height:6px}
+.rlbl{display:flex;justify-content:space-between;font-size:13px;color:#8b93bb;margin-top:-4px}
+button.big{border-radius:18px;padding:18px;font-size:19px;font-weight:700;background:linear-gradient(90deg,#7c3aed,#0891b2);box-shadow:0 8px 22px #7c3aed55}
+.histH{font-size:24px}
+.hrow{background:#1b1f3d;border:1px solid #2a2f5c;border-radius:14px;padding:10px;margin:8px 0}
+#dl{border-radius:16px;font-weight:700;font-size:17px}
