@@ -750,20 +750,25 @@ async function dlPick(blob, nm) {
     const b = document.createElement("button"); b.type = "button"; b.className = "qc" + (q === 0 ? " on" : ""); b.textContent = t;
     b.onclick = () => { sel = q; box.querySelectorAll(".qc").forEach((x) => x.classList.toggle("on", x === b)); }; box.appendChild(b);
   });
+  const sh = document.createElement("label"); sh.className = "qsh"; sh.innerHTML = '<input type="checkbox" checked> ✨ ပိုကြည်အောင် (Sharpen)'; box.appendChild(sh);
   if (!await uiModal({ icon: "⬇️", title: "Video Size ရွေးပါ", text: `မူရင်း ${(blob.size / 1048576).toFixed(1)} MB`, ok: "Download", cancel: "မလုပ်တော့ဘူး", extra: box })) return;
-  if (!sel) return saveBlob(blob, nm);
+  const sharp = sh.querySelector("input").checked;
+  if (!sel && !sharp) return saveBlob(blob, nm);
   try {
-    pill(true); prog(0); log(`⏳ ${sel}p ပြောင်းနေတယ်...`);
+    pill(true); prog(0); log(`⏳ ${sel ? sel + "p " : ""}${sharp ? "ပိုကြည်အောင် " : ""}လုပ်နေတယ်...`);
     const ff = await getFF();
     await ff.writeFile("q_in.mp4", new Uint8Array(await blob.arrayBuffer()));
     const dim = await new Promise((r) => { const t = document.createElement("video"), u = URL.createObjectURL(blob); t.preload = "metadata"; t.onloadedmetadata = () => { r([t.videoWidth, t.videoHeight]); URL.revokeObjectURL(u); }; t.onerror = () => r([0, 0]); t.src = u; });
-    const sc = dim[0] > dim[1] ? `scale=-2:${sel}` : `scale=${sel}:-2`;
-    const rc = await ff.exec(["-i", "q_in.mp4", "-vf", sc, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-c:a", "copy", "-movflags", "+faststart", "q_out.mp4"]);
+    const fl = [];
+    if (sel) fl.push((dim[0] > dim[1] ? `scale=-2:${sel}` : `scale=${sel}:-2`) + ":flags=lanczos");
+    if (sharp) fl.push("hqdn3d=1.5:1.5:3:3", sel && sel > Math.min(dim[0], dim[1]) ? "unsharp=5:5:1.1:5:5:0.0" : "unsharp=5:5:0.7:5:5:0.0", "eq=contrast=1.04:saturation=1.08");
+    const sc = fl.join(",");
+    const rc = await ff.exec(["-i", "q_in.mp4", "-vf", sc, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", "q_out.mp4"]);
     if (rc !== 0) throw new Error("code " + rc);
     const d = await ff.readFile("q_out.mp4");
     try { await ff.deleteFile("q_in.mp4"); await ff.deleteFile("q_out.mp4"); } catch {}
-    prog(100); log(`✅ ${sel}p ရပြီ`);
-    saveBlob(new Blob([d.buffer], { type: "video/mp4" }), nm.replace(/\.mp4$/i, "") + `_${sel}p.mp4`);
+    prog(100); log("✅ Video ရပြီ");
+    saveBlob(new Blob([d.buffer], { type: "video/mp4" }), nm.replace(/\.mp4$/i, "") + (sel ? `_${sel}p` : "") + (sharp ? "_hd" : "") + ".mp4");
   } catch (e) { log("❌ Size ပြောင်းတာ မရဘူး: " + (e.message || e)); }
   finally { pill(false); }
 }
@@ -910,4 +915,25 @@ function blurRect() {
   v.addEventListener("loadedmetadata", show);
   document.addEventListener("click", (e) => { if (e.target.closest(".chip.tog")) setTimeout(show, 0); });
   show();
+})();// ---------- v39: video ကို အပေါ်ဆွဲရင်လည်း ကပ်ပြ ----------
+(function () {
+  const pw = document.querySelector(".pwrap"), v = $("preview"); if (!pw) return;
+  const sp = document.createElement("div"); sp.className = "pwsp"; pw.parentNode.insertBefore(sp, pw);
+  let H = 0, raf = 0;
+  const chk = () => {
+    raf = 0;
+    const bar = document.querySelector(".tgbar"), hb = bar ? bar.getBoundingClientRect().bottom : 0;
+    const vis = v.classList.contains("show") && sp.offsetParent !== null;
+    const fl = pw.classList.contains("float");
+    if (!fl) H = pw.offsetHeight;
+    const top = sp.getBoundingClientRect().top;
+    const want = vis && H > 0 && top + H * 0.6 < hb;
+    if (want !== fl) {
+      pw.classList.toggle("float", want); sp.style.height = want ? H + "px" : "0";
+      pw.style.top = want ? hb + 6 + "px" : "";
+    }
+  };
+  const q = () => { if (!raf) raf = requestAnimationFrame(chk); };
+  addEventListener("scroll", q, { passive: true }); addEventListener("resize", q); addEventListener("hashchange", () => setTimeout(q, 50));
+  v.addEventListener("loadedmetadata", q); v.addEventListener("emptied", () => { pw.classList.remove("float"); sp.style.height = "0"; });
 })();

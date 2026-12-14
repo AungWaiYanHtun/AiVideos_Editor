@@ -274,3 +274,6 @@ input,select,textarea{font-size:14px;padding:7px}
 .qbox .qc.on{background:#1a6fe8;color:#fff;border-color:#1a6fe8}
 .qsh{display:flex;align-items:center;gap:6px;width:100%;justify-content:center;font-size:13px;color:#5b4a42;margin-top:4px}.qsh input{width:auto!important}
 details.card.adv{display:none!important}
+.pwrap.float{position:fixed;left:50%;transform:translateX(-50%);z-index:45;width:auto;max-width:94vw;border-radius:12px;box-shadow:0 8px 24px #0005;background:#000;animation:pwIn .2s ease}
+.pwrap.float video{height:34vh!important;width:auto!important;max-width:94vw;border-radius:12px}
+@keyframes pwIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
