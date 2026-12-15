@@ -615,20 +615,22 @@ const SF = {
   styles: [["box", "⬛ Box"], ["outline", "🅰️ Outline"], ["shadow", "🌫️ Shadow"], ["glow", "✨ Glow"], ["card", "⬜ White card"]],
   colors: [["#ffffff", "White"], ["#ffd400", "Yellow"], ["#22d3ee", "Cyan"], ["#4ade80", "Green"], ["#fb7185", "Pink"]],
 };
-const sfGet = () => ({ font: localStorage.getItem("ry_sfFont") || "noto", style: localStorage.getItem("ry_sfStyle") || "box", color: localStorage.getItem("ry_sfColor") || "#ffffff", size: +(localStorage.getItem("ry_sfSize") || 100), x: +(localStorage.getItem("ry_subX") || 50), y: +(localStorage.getItem("ry_subY") || 88) });
+const sfGet = () => ({ font: localStorage.getItem("ry_sfFont") || "noto", style: localStorage.getItem("ry_sfStyle") || "box", color: localStorage.getItem("ry_sfColor") || "#ffffff", size: +(localStorage.getItem("ry_sfSize") || 100), x: +(localStorage.getItem("ry_subX") || 50), y: +(localStorage.getItem("ry_subY") || 88), w: +(localStorage.getItem("ry_subW") || 90) });
 async function subPng(text, W) {
   const o = sfGet(), F = SF.fonts.find((f) => f[0] === o.font) || SF.fonts[0];
   await document.fonts.load(`${F[3]} 20px ${F[2]}`, "မြန်မာ").catch(() => {});
-  const fs = Math.max(14, Math.round(W * 0.04 * o.size / 100));
   const c = document.createElement("canvas"); const x = c.getContext("2d");
-  const font = `${F[3]} ${fs}px ${F[2]}, "Noto Sans Myanmar", sans-serif`;
-  x.font = font;
-  const maxW = W * 0.9; const lines = []; let cur = "";
-  for (const w of splitWords(text)) {
-    if (x.measureText(cur + w).width > maxW && cur.trim()) { lines.push(cur.trim()); cur = w.trimStart(); } else cur += w;
-  }
-  if (cur.trim()) lines.push(cur.trim());
-  if (lines.length > 2) { const keep = lines.slice(0, 2); keep[1] = keep[1].replace(/\s*\S{0,3}$/, "") + "…"; lines.length = 0; lines.push(...keep); }
+  let fs = Math.max(14, Math.round(W * 0.04 * o.size / 100)), font, lines;
+  const wrap = () => {
+    font = `${F[3]} ${fs}px ${F[2]}, "Noto Sans Myanmar", sans-serif`; x.font = font;
+    const maxW = W * Math.min(100, Math.max(25, o.w)) / 100 - fs * 0.7; lines = []; let cur = "";
+    for (const w of splitWords(text)) {
+      if (x.measureText(cur + w).width > maxW && cur.trim()) { lines.push(cur.trim()); cur = w.trimStart(); } else cur += w;
+    }
+    if (cur.trim()) lines.push(cur.trim());
+  };
+  const fs0 = fs; wrap();
+  while (lines.length > 3 && fs > fs0 * 0.7) { fs = Math.round(fs * 0.92); wrap(); } // ရှည်ရင် စာလုံးနည်းနည်းသေးပြီး အကုန်ပြ
   const lh = Math.round(fs * 1.6), pad = Math.round(fs * (o.style === "glow" ? 0.6 : 0.35));
   const tw = Math.min(W, Math.ceil(Math.max(...lines.map((l) => x.measureText(l).width)) + pad * 2));
   c.width = tw + (tw % 2); c.height = lines.length * lh + pad * 2; c.height += c.height % 2;
@@ -1378,7 +1380,8 @@ function blurRect() {
     const p = await subPng(sample, W); if (my !== tok) return;
     const u = URL.createObjectURL(new Blob([p.data], { type: "image/png" }));
     img.onload = () => URL.revokeObjectURL(u); img.src = u;
-    box.style.width = (p.w / W) * 100 + "%";
+    const bw = Math.max(25, Math.min(100, sfGet().w));
+    box.style.width = bw + "%"; img.style.width = Math.min(100, (p.w / W) * 100 / bw * 100) + "%";
     place();
   }
   function place() {
@@ -1387,13 +1390,15 @@ function blurRect() {
     box.style.left = x + "%"; box.style.top = y + "%";
   }
   let drag = null;
-  box.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); const o = sfGet(); drag = { r: v.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, x: o.x, y: o.y }; box.setPointerCapture?.(e.pointerId); });
+  const hd = $("sbH");
+  box.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); const o = sfGet(); drag = { r: v.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, x: o.x, y: o.y, w: o.w, size: e.target === hd }; box.setPointerCapture?.(e.pointerId); });
   box.addEventListener("pointermove", (e) => {
     if (!drag) return;
+    if (drag.size) { const nw = Math.max(25, Math.min(100, drag.w + (e.clientX - drag.sx) / drag.r.width * 200)); localStorage.setItem("ry_subW", nw.toFixed(1)); box.style.width = nw + "%"; place(); return; }
     const nx = Math.max(0, Math.min(100, drag.x + (e.clientX - drag.sx) / drag.r.width * 100)), ny = Math.max(0, Math.min(100, drag.y + (e.clientY - drag.sy) / drag.r.height * 100));
     localStorage.setItem("ry_subX", nx.toFixed(1)); localStorage.setItem("ry_subY", ny.toFixed(1)); place();
   });
-  const end = () => { drag = null; }; box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+  const end = () => { const s = drag?.size; drag = null; if (s) paint(); }; box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
   v.addEventListener("loadedmetadata", paint); addEventListener("resize", place);
   document.addEventListener("click", (e) => { if (e.target.closest(".chip.tog")) setTimeout(paint, 0); });
   window.paintSub = paint; mark(); paint();
