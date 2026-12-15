@@ -421,6 +421,7 @@ function renderSegs() {
     d.querySelector(".del").onclick = () => { segs.splice(i, 1); renderSegs(); saveSegs(); };
     box.appendChild(d);
   });
+  window.paintSub?.();
 }
 
 // ---------- TTS ----------
@@ -609,11 +610,18 @@ function splitWords(text) {
   }
   return text.split(/(\s+)/);
 }
+const SF = {
+  fonts: [["noto", "Noto Sans", '"Noto Sans Myanmar"', 700], ["serif", "Serif", '"Noto Serif Myanmar"', 700], ["padauk", "Padauk", '"Padauk"', 700], ["khyay", "Khyay", '"Myanmar Khyay"', 400]],
+  styles: [["box", "⬛ Box"], ["outline", "🅰️ Outline"], ["shadow", "🌫️ Shadow"], ["glow", "✨ Glow"], ["card", "⬜ White card"]],
+  colors: [["#ffffff", "White"], ["#ffd400", "Yellow"], ["#22d3ee", "Cyan"], ["#4ade80", "Green"], ["#fb7185", "Pink"]],
+};
+const sfGet = () => ({ font: localStorage.getItem("ry_sfFont") || "noto", style: localStorage.getItem("ry_sfStyle") || "box", color: localStorage.getItem("ry_sfColor") || "#ffffff", size: +(localStorage.getItem("ry_sfSize") || 100), x: +(localStorage.getItem("ry_subX") || 50), y: +(localStorage.getItem("ry_subY") || 88) });
 async function subPng(text, W) {
-  await document.fonts.load(`700 20px "Noto Sans Myanmar"`).catch(() => {});
-  const fs = Math.max(16, Math.round(W * 0.04));
+  const o = sfGet(), F = SF.fonts.find((f) => f[0] === o.font) || SF.fonts[0];
+  await document.fonts.load(`${F[3]} 20px ${F[2]}`, "မြန်မာ").catch(() => {});
+  const fs = Math.max(14, Math.round(W * 0.04 * o.size / 100));
   const c = document.createElement("canvas"); const x = c.getContext("2d");
-  const font = `700 ${fs}px "Noto Sans Myanmar", sans-serif`;
+  const font = `${F[3]} ${fs}px ${F[2]}, "Noto Sans Myanmar", sans-serif`;
   x.font = font;
   const maxW = W * 0.9; const lines = []; let cur = "";
   for (const w of splitWords(text)) {
@@ -621,16 +629,28 @@ async function subPng(text, W) {
   }
   if (cur.trim()) lines.push(cur.trim());
   if (lines.length > 2) { const keep = lines.slice(0, 2); keep[1] = keep[1].replace(/\s*\S{0,3}$/, "") + "…"; lines.length = 0; lines.push(...keep); }
-  const lh = Math.round(fs * 1.6), pad = Math.round(fs * 0.35);
+  const lh = Math.round(fs * 1.6), pad = Math.round(fs * (o.style === "glow" ? 0.6 : 0.35));
   const tw = Math.min(W, Math.ceil(Math.max(...lines.map((l) => x.measureText(l).width)) + pad * 2));
   c.width = tw + (tw % 2); c.height = lines.length * lh + pad * 2; c.height += c.height % 2;
-  const y = c.getContext("2d"); y.font = font; y.textAlign = "center"; y.textBaseline = "middle";
-  y.fillStyle = "rgba(0,0,0,0.55)"; y.beginPath(); y.roundRect ? y.roundRect(0, 0, c.width, c.height, fs * 0.3) : y.rect(0, 0, c.width, c.height); y.fill();
-  y.lineWidth = Math.max(3, fs * 0.12); y.strokeStyle = "#000"; y.fillStyle = "#fff"; y.lineJoin = "round";
-  lines.forEach((l, i) => { const ty = pad + lh * i + lh / 2; y.strokeText(l, c.width / 2, ty); y.fillText(l, c.width / 2, ty); });
+  const y = c.getContext("2d"); y.font = font; y.textAlign = "center"; y.textBaseline = "middle"; y.lineJoin = "round";
+  const rr = (fill) => { y.fillStyle = fill; y.beginPath(); y.roundRect ? y.roundRect(0, 0, c.width, c.height, fs * 0.3) : y.rect(0, 0, c.width, c.height); y.fill(); };
+  let txt = o.color;
+  if (o.style === "box") rr("rgba(0,0,0,0.55)");
+  if (o.style === "card") { rr("rgba(255,255,255,0.92)"); txt = o.color === "#ffffff" ? "#111" : o.color; }
+  lines.forEach((l, i) => {
+    const ty = pad + lh * i + lh / 2, cx = c.width / 2;
+    y.save();
+    if (o.style === "shadow") { y.shadowColor = "rgba(0,0,0,0.9)"; y.shadowBlur = fs * 0.35; y.shadowOffsetY = fs * 0.08; }
+    if (o.style === "glow") { y.shadowColor = o.color; y.shadowBlur = fs * 0.5; }
+    if (o.style === "box" || o.style === "outline" || o.style === "glow") { y.lineWidth = Math.max(3, fs * (o.style === "outline" ? 0.18 : 0.12)); y.strokeStyle = "#000"; y.strokeText(l, cx, ty); }
+    if (o.style === "card" && txt !== "#111") { y.lineWidth = Math.max(2, fs * 0.08); y.strokeStyle = "#000"; y.strokeText(l, cx, ty); }
+    y.fillStyle = txt; y.fillText(l, cx, ty); y.restore();
+  });
   const blob = await new Promise((r) => c.toBlob(r, "image/png"));
-  return { data: new Uint8Array(await blob.arrayBuffer()), h: c.height };
+  return { data: new Uint8Array(await blob.arrayBuffer()), h: c.height, w: c.width };
 }
+// position of a subtitle png (w,h) on a W×H frame from the saved centre point
+const subXY = () => { const o = sfGet(); return [`max(0\\,min(W-w\\,W*${(o.x / 100).toFixed(3)}-w/2))`, `max(0\\,min(H-h\\,H*${(o.y / 100).toFixed(3)}-h/2))`]; };
 
 // ---------- build ----------
 async function build(withVoice) {
@@ -659,10 +679,9 @@ async function build(withVoice) {
       const p = await subPng(s.tr, vW || 720);
       await ff.writeFile(`s${i}.png`, p.data);
       args.push("-i", `s${i}.png`);
-      const B = blurRect();
-      const yexpr = $("blurOn").checked && MODE === "sub" ? `H*${B.y}+(H*${B.h}-h)/2` : $("subPos").value === "top" ? `H*0.05` : `H-h-H*0.05`;
+      const [xexpr, yexpr] = subXY();
       const out = `[vs${i}]`;
-      vf.push(`${vlabel}[${idx}:v]overlay=(W-w)/2:${yexpr}:enable='between(t,${s.start.toFixed(2)},${s.end.toFixed(2)})'${out}`);
+      vf.push(`${vlabel}[${idx}:v]overlay=${xexpr}:${yexpr}:enable='between(t,${s.start.toFixed(2)},${s.end.toFixed(2)})'${out}`);
       vlabel = out; idx++;
     }
   }
@@ -1291,7 +1310,7 @@ function blurRect() {
       const dir = i % 4, D = dur.toFixed(2);
       const xs = ["(iw-ow)*t/" + D, "(iw-ow)*(1-t/" + D + ")", "(iw-ow)/2", "(iw-ow)/2"][dir], ys = ["(ih-oh)/2", "(ih-oh)/2", "(ih-oh)*t/" + D, "(ih-oh)*(1-t/" + D + ")"][dir];
       let fl = `[0:v]crop=${W}:${H}:x='${xs}':y='${ys}',fps=25,format=yuv420p[v0]`, last = "v0";
-      ov.forEach(([a, b], k) => { fl += `;[${last}][${k + 2}:v]overlay=(W-w)/2:H-h-H*0.1:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[o${k}]`; last = `o${k}`; });
+      ov.forEach(([a, b], k) => { fl += `;[${last}][${k + 2}:v]overlay=${subXY()[0]}:${subXY()[1]}:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[o${k}]`; last = `o${k}`; });
       fl += `;[1:a]aresample=44100,aformat=channel_layouts=mono,apad=pad_dur=0.6[a]`;
       await ff.exec(["-loop", "1", "-t", D, "-i", `si${i}.jpg`, "-i", an, ...subIn, "-filter_complex", fl, "-map", `[${last}]`, "-map", "[a]", "-t", D, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-c:a", "aac", "-b:a", "96k", `sv${i}.mp4`]);
       names.push(`sv${i}.mp4`); prog(((i + 1) / scenes.length) * 90);
@@ -1333,4 +1352,49 @@ function blurRect() {
     pill(false);
     uiAlert((/40[13]|429|billing|free tier|quota|not available/i.test(last) ? "💳 ဒီ key မှာ billing မဖွင့်ထားလို့ မရပါ – 🎬 အလကား Video ထုတ်တဲ့ ခလုတ်ကို သုံးပါ\n\n" : "❌ မရဘူး\n\n") + last);
   };
+})();
+
+
+// ---------- v60 subtitle position + style ----------
+(function () {
+  const box = $("subBox"), img = $("subImg"), v = $("preview");
+  const chipRow = (id, items, key, def, lab) => {
+    const row = $(id); row.innerHTML = "";
+    items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.v = it[0]; b.innerHTML = lab(it); b.onclick = () => { localStorage.setItem(key, it[0]); mark(); paint(); }; row.appendChild(b); });
+  };
+  const mark = () => { const o = sfGet(); [["sfFont", o.font], ["sfStyle", o.style], ["sfColor", o.color]].forEach(([id, val]) => $(id).querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.v === val))); };
+  chipRow("sfFont", SF.fonts, "ry_sfFont", "noto", (f) => `<span style="font-family:${f[2].replace(/"/g, "'")};font-weight:${f[3]}">က ${f[1]}</span>`);
+  chipRow("sfStyle", SF.styles, "ry_sfStyle", "box", (s) => s[1]);
+  chipRow("sfColor", SF.colors, "ry_sfColor", "#ffffff", (c) => `<i style="background:${c[0]}"></i>${c[1]}`);
+  $("sfSize").value = sfGet().size; $("sfSizeV").textContent = sfGet().size + "%";
+  $("sfSize").oninput = () => { localStorage.setItem("ry_sfSize", $("sfSize").value); $("sfSizeV").textContent = $("sfSize").value + "%"; paint(); };
+  let tok = 0;
+  async function paint() {
+    const on = $("subOn").checked && v.classList.contains("show");
+    $("subCtl").classList.toggle("hidden", !$("subOn").checked); box.classList.toggle("hidden", !on);
+    if (!on) return;
+    const my = ++tok, W = vW || v.videoWidth || 720;
+    const sample = (segs.find((s) => s.tr && s.tr.trim()) || {}).tr || "ဒီနေရာမှာ စာတန်းပေါ်မယ်";
+    const p = await subPng(sample, W); if (my !== tok) return;
+    const u = URL.createObjectURL(new Blob([p.data], { type: "image/png" }));
+    img.onload = () => URL.revokeObjectURL(u); img.src = u;
+    box.style.width = (p.w / W) * 100 + "%";
+    place();
+  }
+  function place() {
+    const o = sfGet(), r = v.getBoundingClientRect(), bw = box.offsetWidth / (r.width || 1) * 100, bh = box.offsetHeight / (r.height || 1) * 100;
+    const x = Math.max(bw / 2, Math.min(100 - bw / 2, o.x)), y = Math.max(bh / 2, Math.min(100 - bh / 2, o.y));
+    box.style.left = x + "%"; box.style.top = y + "%";
+  }
+  let drag = null;
+  box.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); const o = sfGet(); drag = { r: v.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, x: o.x, y: o.y }; box.setPointerCapture?.(e.pointerId); });
+  box.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const nx = Math.max(0, Math.min(100, drag.x + (e.clientX - drag.sx) / drag.r.width * 100)), ny = Math.max(0, Math.min(100, drag.y + (e.clientY - drag.sy) / drag.r.height * 100));
+    localStorage.setItem("ry_subX", nx.toFixed(1)); localStorage.setItem("ry_subY", ny.toFixed(1)); place();
+  });
+  const end = () => { drag = null; }; box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+  v.addEventListener("loadedmetadata", paint); addEventListener("resize", place);
+  document.addEventListener("click", (e) => { if (e.target.closest(".chip.tog")) setTimeout(paint, 0); });
+  window.paintSub = paint; mark(); paint();
 })();

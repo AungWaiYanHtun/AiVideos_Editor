@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RecapYoon – AI Video Recap &amp; Dubbing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Myanmar:wght@400;500;600;700;800&family=Dancing+Script:wght@700&family=Caveat:wght@700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600;1,700&family=Nunito:wght@600;700;800;900&family=Comic+Neue:wght@700&family=Pacifico&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Myanmar:wght@400;500;600;700;800&family=Dancing+Script:wght@700&family=Caveat:wght@700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600;1,700&family=Nunito:wght@600;700;800;900&family=Comic+Neue:wght@700&family=Pacifico&family=Padauk:wght@400;700&family=Noto+Serif+Myanmar:wght@500;700&family=Myanmar+Khyay&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#fdf3ec">
@@ -148,7 +148,7 @@ var b=document.querySelector(".tgbar .brand");if(b)b.textContent=this.decos[s.ge
   <label class="drop" for="file" id="dropLbl">📹 <b>Video ရွေးရန် နှိပ်ပါ</b><small>MP4 • ၃ မိနစ်အောက် အကောင်းဆုံး</small></label>
   <input type="file" id="file" accept="video/*" class="hidden">
   <div class="pwrap"><video id="preview" controls playsinline></video><button type="button" id="vClear" class="vx hidden" title="ဖျက်">✕</button>
-    <div id="blurBox" class="hidden"><span>🫧 Drag</span><b id="bbH"></b></div></div>
+    <div id="blurBox" class="hidden"><span>🫧 Drag</span><b id="bbH"></b></div><div id="subBox" class="hidden"><img id="subImg" alt=""></div></div>
   <p id="vinfo" class="small"></p>
   <div id="sourceBox">
     <p class="lbl">ဘာကနေ ဘာသာပြန်မလဲ</p>
@@ -294,6 +294,16 @@ var b=document.querySelector(".tgbar .brand");if(b)b.textContent=this.decos[s.ge
     <button type="button" class="chip tog" data-cb="borderOn">🖼️ Border</button>
     <button type="button" class="chip tog" data-cb="muteOrig" data-p="dub recap">🔇 မူရင်းအသံ ဖျောက်</button>
     <button type="button" class="chip tog" data-cb="followEmo" data-p="dub">🎭 မူရင်းအသံအတိုင်း (အော်/ငို/တိုး)</button>
+  </div>
+  <div id="subCtl" class="blurctl hidden">
+    <p class="small">💬 Video ပေါ်က စာတန်းကို ဆွဲပြီး နေရာရွှေ့ပါ</p>
+    <p class="lbl">စာလုံးပုံစံ</p>
+    <div class="chips" id="sfFont"></div>
+    <p class="lbl">စာတန်းပုံစံ</p>
+    <div class="chips" id="sfStyle"></div>
+    <p class="lbl">အရောင်</p>
+    <div class="chips" id="sfColor"></div>
+    <label>📏 အရွယ် <input type="range" id="sfSize" min="60" max="180" value="100"> <span id="sfSizeV">100%</span></label>
   </div>
   <div id="blurCtl" class="blurctl hidden"><label>Strength <input type="range" id="blurS" min="4" max="40" value="20"> <span id="blurSV">20</span></label>
     <p class="small">💡 Video ပေါ်က 🫧 အကွက်ကို ဆွဲရွှေ့ပါ၊ ညာဘက်အောက်ထောင့်ကနေ အရွယ်ပြောင်းပါ။ စာတန်းထိုး mode မှာဆို စာတန်းက အဲ့အကွက်ထဲမှာ ပေါ်မယ်</p></div>
