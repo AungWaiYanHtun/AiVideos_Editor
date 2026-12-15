@@ -348,6 +348,7 @@ Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. E
   if (!arr) throw new Error("AI အဖြေ မဖတ်နိုင်ဘူး (" + why + ")၊ ခဏနေ ထပ်စမ်းပါ");
   segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m"), emo: EMO[s.emo] ? s.emo : "normal", how: String(s.how || "").slice(0, 80), spk: MODE === "recap" ? "N" : String(s.spk || (s.g === "f" ? "F" : "M")).trim().slice(0, 3).toUpperCase(), age: ["child", "young", "adult", "old"].includes(s.age) ? s.age : "adult", voice: String(s.voice || "").slice(0, 60) }));
   segs.sort((a, b) => a.start - b.start);
+  fitDur(true);
   segs = splitLong(segs);
   renderSegs(); saveSegs();
   if (MODE !== "recap") { const m = speakerMap(); log("👥 ဇာတ်ကောင် " + Object.entries(m).map(([id, v]) => `${id}${v.g === "f" ? "♀" : "♂"}→${v.voice}`).join(", ")); }
@@ -396,8 +397,25 @@ function splitLong(arr, maxLen = 60) {
   }
   return out;
 }
+// v63: AI အချိန်တွေ video အရှည်ကျော်ရင် အချိုးကျ ချုံ့ / စာကြောင်းအချိန် ရွှေ့
+function fitDur(auto) {
+  if (!segs.length || !duration) return false;
+  const mx = Math.max(...segs.map((s) => s.end));
+  if (mx <= duration + 0.5) { if (!auto) toast("အချိန်တွေ video အရှည်ထဲမှာ ရှိပြီးသား", "ok"); return false; }
+  const k = (duration - 0.2) / mx;
+  segs.forEach((s) => { s.start = +(s.start * k).toFixed(2); s.end = +(s.end * k).toFixed(2); });
+  log(`📏 အချိန်တွေ video (${duration.toFixed(1)}s) ကိုကျော်နေလို့ အချိုးကျ ညှိလိုက်တယ်`);
+  return true;
+}
+function shiftFrom(i, d) {
+  for (let j = i; j < segs.length; j++) { const s = segs[j]; s.start = Math.max(0, +(s.start + d).toFixed(2)); s.end = Math.max(s.start + 0.3, +(s.end + d).toFixed(2)); }
+  renderSegs(); saveSegs();
+}
 function renderSegs() {
   const box = $("segs"); box.innerHTML = "";
+  if (!$("segFit")) { const t = document.createElement("div"); t.id = "segFit"; t.className = "segtools";
+    t.innerHTML = `<button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
+    box.parentNode.insertBefore(t, box); t.querySelector("#btnFit").onclick = () => { if (fitDur(false)) { renderSegs(); saveSegs(); } }; }
   $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length;
   segs.forEach((s, i) => {
     const d = document.createElement("div"); d.className = "seg";
@@ -408,6 +426,7 @@ function renderSegs() {
       ${MODE === "recap" ? "" : `<input data-k="spk" class="spk" title="ဇာတ်ကောင် (A, B, C...)" maxlength="3">`}
       <select data-k="emo">${Object.entries(EMO).map(([k, v]) => `<option value="${k}">${v.l}</option>`).join("")}</select>
       <button class="del">✕</button></div>
+      <div class="segsh"><button type="button" data-a="play">▶</button><button type="button" data-a="m">−0.5</button><button type="button" data-a="p">+0.5</button></div>
       ${s.orig ? `<div class="orig"></div>` : ""}
       <textarea data-k="tr"></textarea>`;
     if (s.orig) d.querySelector(".orig").textContent = s.orig;
@@ -419,6 +438,9 @@ function renderSegs() {
       const k = el.dataset.k; s[k] = (k === "start" || k === "end") ? parseFloat(el.value) || 0 : (k === "spk" ? el.value.trim().toUpperCase() : el.value); if (k === "emo") s.how = ""; saveSegs();
     }));
     d.querySelector(".del").onclick = () => { segs.splice(i, 1); renderSegs(); saveSegs(); };
+    d.querySelector('[data-a="m"]').onclick = () => shiftFrom(i, -0.5);
+    d.querySelector('[data-a="p"]').onclick = () => shiftFrom(i, 0.5);
+    d.querySelector('[data-a="play"]').onclick = () => { const v = $("preview"); if (!v || !v.src) return; v.currentTime = s.start; v.play().catch(() => {}); clearTimeout(v._st); v._st = setTimeout(() => v.pause(), Math.max(500, (s.end - s.start) * 1000)); window.scrollTo({ top: 0, behavior: "smooth" }); };
     box.appendChild(d);
   });
   window.paintSub?.();
