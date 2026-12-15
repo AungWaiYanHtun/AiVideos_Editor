@@ -119,15 +119,39 @@ const uiConfirm = (text, icon = "🗑️") => uiModal({ icon, title: "", text, o
 function pill(on) {
   let p = $("fpill"); if (!p) { p = document.createElement("div"); p.id = "fpill"; p.innerHTML = '<i class="spin"></i><span></span><b>0%</b>'; p.onclick = () => $("log").scrollIntoView({ behavior: "smooth", block: "center" }); document.body.appendChild(p); }
   p.classList.toggle("in", on);
+  p.onclick = () => { if (JOB && MODE !== JOB.m) { location.hash = "#" + JOB.m; setTimeout(() => $("log").scrollIntoView({ behavior: "smooth", block: "center" }), 120); } else $("log").scrollIntoView({ behavior: "smooth", block: "center" }); };
+  JOB = on ? { m: ["home", "hist", "profile", "settings", "appset"].includes(MODE) ? (JOB?.m || LASTM) : MODE, t: Date.now() } : null;
+  jobRow();
+}
+// v69: မှတ်တမ်းထဲ လုပ်နေဆဲ video (အဝိုင်းလည်) – နှိပ်ရင် အဲ့လုပ်ဆောင်ချက်ဆီ ပြန်သွား
+var JOB = null, LASTM = "dub";
+const JOBN = { dub: "🎙️ အသံဘာသာပြန်", recap: "🎬 Recap", sub: "💬 စာတန်းထိုး", tts: "🗣️ အသံဖတ်", song: "🎵 AI သီချင်း", story: "✨ AI Video" };
+function jobRow() {
+  ["hist", "homeHist"].forEach((id) => {
+    const box = $(id); if (!box) return;
+    let r = box.querySelector(".hjob");
+    if (!JOB) { if (r) { r.remove(); if (!box.querySelector(".hh")) box.innerHTML = "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>"; } return; }
+    if (!r) {
+      box.querySelector(".hempty")?.remove();
+      r = document.createElement("div"); r.className = "hh hjob";
+      r.innerHTML = `<span class="av jspin"><i></i></span><span class="tx"><b></b><small></small></span><em class="jpc">0%</em>`;
+      r.onclick = () => { location.hash = "#" + JOB.m; setTimeout(() => $("log")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120); };
+      box.prepend(r);
+    }
+    const f = $("fpill");
+    r.querySelector("b").textContent = (JOBN[JOB.m] || "Video") + " · လုပ်နေဆဲ";
+    r.querySelector("small").textContent = f ? f.querySelector("span").textContent : "";
+    r.querySelector(".jpc").textContent = f ? f.querySelector("b").textContent : "";
+  });
 }
 function log(m) {
   $("log").textContent += m + "\n"; $("log").scrollTop = 1e9;
-  const s = String(m), p = $("fpill"); if (p) p.querySelector("span").textContent = s.slice(0, 40);
+  const s = String(m), p = $("fpill"); if (p) p.querySelector("span").textContent = s.slice(0, 40); if (JOB) jobRow();
   if (/^❌/.test(s)) toast(s.replace(/^❌\s*/, ""), "err");
   else if (/^✅/.test(s) && !/ပြီးပါပြီ/.test(s)) toast(s, "ok");
   else if (/^(⚠️|🌐|⏳|🧹)/.test(s)) toast(s, "warn");
 }
-function prog(p) { const v = Math.max(0, Math.min(100, p)); $("bar").style.width = v + "%"; const f = $("fpill"); if (f) f.querySelector("b").textContent = Math.round(v) + "%"; }
+function prog(p) { const v = Math.max(0, Math.min(100, p)); $("bar").style.width = v + "%"; const f = $("fpill"); if (f) f.querySelector("b").textContent = Math.round(v) + "%"; if (JOB) jobRow(); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- chips ----------
@@ -167,6 +191,7 @@ $("shade").onclick = () => openMenu(false);
 function route() {
   MODE = (location.hash || "#home").slice(1);
   if (!TITLES.hasOwnProperty(MODE)) MODE = "home";
+  if (JOBN[MODE]) LASTM = MODE;
   if (!["home", "settings", "hist", "profile", "appset"].includes(MODE) && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
   document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE))); document.documentElement.classList.add("routed");
   document.querySelectorAll("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + MODE));
@@ -872,7 +897,7 @@ async function renderHist() {
   renderHomeHist();
   const box = $("hist"); if (!box) return;
   const ks = (await idb.keys()).filter((k) => String(k).startsWith("h:")).sort().reverse();
-  box.innerHTML = ks.length ? "" : "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>";
+  box.innerHTML = ks.length ? "" : "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>"; jobRow();
   let i = 0;
   for (const k of ks) {
     const it = await idb.get(k); if (!it) continue;
@@ -902,7 +927,7 @@ async function renderHomeHist() {
   const tok = (renderHomeHist.t = (renderHomeHist.t || 0) + 1);
   const ks = (await idb.keys()).filter((k) => String(k).startsWith("h:")).sort().reverse().slice(0, 3);
   if (tok !== renderHomeHist.t) return;
-  box.innerHTML = ks.length ? "" : "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>";
+  box.innerHTML = ks.length ? "" : "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>"; jobRow();
   ks.forEach(async (k, i) => {
     const it = await idb.get(k); if (!it) return;
     const r = document.createElement("div"); r.className = "hh";

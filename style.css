@@ -493,3 +493,11 @@ html,body{overflow-x:hidden;max-width:100%}
 #tapP .tpt{font-size:16px;font-weight:700;margin:6px 0 8px;min-height:1.6em}
 #tapP .tpb{width:100%;padding:16px;font-size:18px;margin:0;background:#f59e0b;color:#fff;border-radius:12px}
 #tapP .tpr{display:flex;gap:8px;margin-top:8px}#tapP .tpr button{flex:1;padding:6px;font-size:13px;margin:0}
+
+/* v69 job row */
+.hjob{cursor:pointer;border:1.5px solid var(--acc,#f0a020);border-radius:12px}
+.hjob .jspin{position:relative;background:transparent!important}
+.hjob .jspin i{position:absolute;inset:3px;border-radius:50%;border:3px solid rgba(240,160,32,.25);border-top-color:var(--acc,#f0a020);animation:jsp 0.9s linear infinite}
+@keyframes jsp{to{transform:rotate(360deg)}}
+.hjob .jpc{font-style:normal;font-weight:700;font-size:13px;color:var(--acc,#f0a020);margin-left:auto;padding-left:6px}
+.hjob small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}
