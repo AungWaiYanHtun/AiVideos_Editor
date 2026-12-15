@@ -941,7 +941,7 @@ function blurRect() {
   show();
 })();// ---------- v39: video ကို အပေါ်ဆွဲရင်လည်း ကပ်ပြ ----------
 (function () {
-  const pw = document.querySelector(".pwrap"), v = $("preview"); if (!pw) return;
+  const pw = document.querySelector(".pwrap"), v = $("preview"); if (!pw || true) return; // v62: floating mini video off
   const sp = document.createElement("div"); sp.className = "pwsp"; pw.parentNode.insertBefore(sp, pw);
   let H = 0, raf = 0;
   const chk = () => {
