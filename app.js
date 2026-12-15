@@ -476,12 +476,62 @@ function shiftFrom(i, d) {
   for (let j = i; j < segs.length; j++) { const s = segs[j]; s.start = Math.max(0, +(s.start + d).toFixed(2)); s.end = Math.max(s.start + 0.3, +(s.end + d).toFixed(2)); }
   renderSegs(); saveSegs();
 }
+// v70: AI forced aligner – သီချင်းစာကို အသံနဲ့ စကားလုံးလိုက် အလိုလိုညှိ (ဖုန်း browser ထဲမှာပဲ၊ အခမဲ့)
+let faW = null, faReady = false, faBusy = false;
+function faCall(msg, on) {
+  return new Promise((res, rej) => {
+    faW.onmessage = ({ data }) => { if (data.type === "err") rej(new Error(data.m)); else if (data.type === "loaded" || data.type === "res") res(data); else on?.(data); };
+    faW.onerror = (e) => rej(new Error(e.message || "worker error"));
+    faW.postMessage(msg, msg.wav ? [msg.wav.buffer] : []);
+  });
+}
+async function wav16(f) {
+  const ab = await f.arrayBuffer();
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  let buf; try { buf = await ac.decodeAudioData(ab); } finally { ac.close?.(); }
+  const len = Math.ceil(buf.duration * 16000), off = new OfflineAudioContext(1, len, 16000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  return (await off.startRendering()).getChannelData(0).slice();
+}
+async function aiAlign() {
+  if (faBusy) return;
+  if (!segs.length) return toast("စာကြောင်း မရှိသေးဘူး", "warn");
+  if (!file) return toast("Video/သီချင်း အရင်ရွေးပါ", "warn");
+  if (duration > 420) return toast("၇ မိနစ်အောက် video ပဲ ညှိလို့ရတယ်", "warn");
+  if (!faReady && !localStorage.getItem("ry_faOk")) {
+    if (!(await uiConfirm("ပထမဆုံးအကြိမ် AI model (~370 MB) ဒေါင်းရမယ်။ Wi-Fi နဲ့ လုပ်ပါ။ တစ်ခါဒေါင်းပြီးရင် ဖုန်းထဲ သိမ်းထားလို့ နောက်ပိုင်း မဒေါင်းရတော့ဘူး။ ဆက်မလား?", "🎯"))) return;
+    localStorage.setItem("ry_faOk", "1");
+  }
+  faBusy = true; pill(true); prog(0);
+  try {
+    faW = faW || new Worker("./fa-worker.js?v=70", { type: "module" });
+    if (!faReady) {
+      log("🎯 AI aligner model ဖွင့်နေတယ်...");
+      const got = {};
+      await faCall({ type: "load" }, (d) => { const p = d.p; if (p?.status === "progress" && p.total) { got[p.file] = [p.loaded, p.total]; const L = Object.values(got).reduce((x, y) => x + y[0], 0), T = Object.values(got).reduce((x, y) => x + y[1], 0); prog((L / T) * 60); const f = $("fpill"); if (f) f.querySelector("span").textContent = `🎯 Model ဒေါင်း ${(L / 1048576).toFixed(0)}/${(T / 1048576).toFixed(0)} MB`; jobRow(); } });
+      faReady = true;
+    }
+    log("🎧 အသံ ဖတ်နေတယ်..."); prog(62);
+    const wav = await wav16(file);
+    log("🎯 စာကြောင်းတွေကို အသံနဲ့ ညှိနေတယ်...");
+    const lines = segs.map((s) => (s.orig && s.orig.trim()) || s.tr);
+    const r = await faCall({ type: "align", wav, lines }, (d) => { if (d.type === "win" && d.p?.total) prog(65 + (d.p.done / d.p.total) * 33); });
+    let n = 0;
+    r.out.forEach((t, i) => { if (t && t[1] > t[0]) { segs[i].start = +t[0].toFixed(2); segs[i].end = +t[1].toFixed(2); n++; } });
+    for (let i = 0; i < segs.length; i++) if (!r.out[i]) { const p = segs[i - 1], q = segs.slice(i + 1).find((x, j) => r.out[i + 1 + j]); segs[i].start = p ? p.end : 0; segs[i].end = q ? q.start : Math.max(segs[i].start + 1, duration || 0); }
+    prog(100); renderSegs(); saveSegs();
+    log(`✅ AI နဲ့ ${n}/${segs.length} ကြောင်း ညှိပြီး – ▶ နဲ့ စစ်ကြည့်ပါ`);
+  } catch (e) {
+    log("❌ AI ညှိလို့ မရဘူး – " + String(e.message || e).slice(0, 120));
+    if (/memory|Aborted|OOM|allocate/i.test(String(e.message))) log("💡 ဖုန်း RAM မလောက်လို့ – သီချင်းကို ၃ မိနစ်လောက်ပဲ ဖြတ်ပြီး စမ်းကြည့်ပါ");
+  } finally { faBusy = false; pill(false); }
+}
 function renderSegs() {
   const box = $("segs"); box.innerHTML = "";
   if (!$("segFit")) { const t = document.createElement("div"); t.id = "segFit"; t.className = "segtools";
-    t.innerHTML = `<button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnTap">👆 နှိပ်ပြီး ညှိ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
+    t.innerHTML = `<button type="button" id="btnAI">🎯 AI နဲ့ အလိုလိုညှိ</button><button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnTap">👆 နှိပ်ပြီး ညှိ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
     box.parentNode.insertBefore(t, box); t.querySelector("#btnFit").onclick = () => { if (fitDur(false)) { renderSegs(); saveSegs(); } };
-    t.querySelector("#btnTap").onclick = tapSync;
+    t.querySelector("#btnTap").onclick = tapSync; t.querySelector("#btnAI").onclick = aiAlign;
     t.querySelector("#btnOrig").onclick = () => { let n = 0; segs.forEach((s) => { if (s.orig && s.orig.trim()) { s.tr = s.orig.trim(); n++; } }); renderSegs(); saveSegs(); toast(n ? `${n} ကြောင်း မူရင်းစာနဲ့ အစားထိုးပြီး` : "မူရင်းစာ မရှိဘူး", "ok"); };
     t.querySelector("#btnSplit").onclick = () => { const n = segs.length; segs = splitPhr(segs); renderSegs(); saveSegs(); toast(segs.length > n ? `${n} → ${segs.length} ကြောင်း ခွဲပြီး` : "ခွဲစရာ မရှိတော့ဘူး", "ok"); }; }
   $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length;
