@@ -160,7 +160,7 @@ document.querySelectorAll(".chip.tog").forEach((c) => (c.onclick = () => { const
 
 // ---------- pages ----------
 let MODE = "home";
-const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", song: "AI သီချင်း", settings: "Settings", hist: "မှတ်တမ်း", profile: "Profile", appset: "Settings" };
+const TITLES = { home: "", dub: "AI အသံဘာသာပြန်", recap: "Movie Recap", sub: "စာတန်းထိုး", tts: "စာ → အသံ", song: "AI သီချင်း", story: "AI Video", settings: "Settings", hist: "မှတ်တမ်း", profile: "Profile", appset: "Settings" };
 function openMenu(o) { $("drawer").classList.toggle("open", o); $("shade").classList.toggle("hidden", !o); }
 $("menuBtn").onclick = () => openMenu(true);
 $("shade").onclick = () => openMenu(false);
@@ -179,7 +179,7 @@ function route() {
   $("btnTranscribe").textContent = recap ? "📝 Recap ဇာတ်ညွှန်းအရင်ရေးပြီး ပြင်မယ်" : "📝 စာသားအရင်ထုတ်ပြီး ပြင်မယ်";
   document.querySelectorAll(".num3").forEach((n) => (n.textContent = MODE === "sub" ? "2." : "3."));
   syncChips();
-  document.querySelectorAll(".num").forEach((n) => (n.style.display = MODE === "tts" ? "none" : ""));
+  document.querySelectorAll(".num").forEach((n) => (n.style.display = MODE === "tts" || MODE === "story" ? "none" : ""));
   openMenu(false);
   if (MODE === "profile") setTimeout(() => window.renderProfile?.(), 0);
   scrollTo(0, 0);
@@ -1208,5 +1208,129 @@ function blurRect() {
     }
     btnBusy($("sgLyria"), false);
     uiAlert((/40[13]|429|billing|free tier|quota/i.test(last) ? "💳 ဒီ key မှာ billing မဖွင့်ထားလို့ မရပါ – 📋 Gemini မှာ အလကား ထုတ်တဲ့ ခလုတ်ကို သုံးပါ\n\n" : "❌ မရဘူး\n\n") + last);
+  };
+})();
+
+
+// ---------- v59 AI story video ----------
+(function () {
+  let scenes = [];
+  const dims = () => $("stAR").value === "16:9" ? [1280, 720] : [720, 1280];
+  $("stImg").addEventListener("change", () => { const own = $("stImg").value === "own"; if (own) $("stFiles").click(); $("stFilesN").classList.toggle("hidden", !own); });
+  $("stFiles").onchange = () => { const n = $("stFiles").files.length; $("stFilesN").textContent = n ? `🖼️ ${n} ပုံ ရွေးပြီး` : ""; if (n) { $("stN").value = String(Math.min(8, Math.max(1, n))); syncChips(); } };
+  function draw() {
+    const box = $("stScenes"); box.innerHTML = "";
+    scenes.forEach((s, i) => {
+      const d = document.createElement("div"); d.className = "seg";
+      d.innerHTML = `<p class="lbl">🎬 ${i + 1}</p>`;
+      const t = document.createElement("textarea"); t.rows = 3; t.value = s.text; t.oninput = () => (s.text = t.value);
+      const p = document.createElement("input"); p.value = s.img; p.placeholder = "Image prompt (English)"; p.oninput = () => (s.img = p.value);
+      d.append(t, p); box.appendChild(d);
+    });
+  }
+  $("stWrite").onclick = () => run(async () => {
+    const topic = $("stTopic").value.trim(); if (!topic) throw new Error("ဘာအကြောင်း video လဲ ရေးထည့်ပါ");
+    const n = +$("stN").value, lang = $("lang").value;
+    const prompt = `Write an ORIGINAL short narrated video story in ${lang} about: ${topic}.\nExactly ${n} scenes. Each scene: "text" = narration in ${lang}, 1-2 short spoken sentences (max 140 characters), and "img" = a vivid English image prompt for that scene (cinematic, same characters and style across scenes, no text in image, no real celebrities).\nReturn ONLY a JSON array: [{"text":"...","img":"..."}]`;
+    log("✍️ ဇာတ်ညွှန်း ရေးနေတယ်...");
+    let arr, err;
+    for (const m of [...new Set([$("textModel").value.trim(), "gemini-3.8-flash", "gemini-3.6-flash"])]) {
+      try { const j = await gemini(m, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.9 } }); arr = parseArr(j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("")); if (arr?.length) break; } catch (e) { err = e; if (e.net) throw e; }
+    }
+    if (!arr?.length) throw err || new Error("ဇာတ်ညွှန်း မရဘူး၊ ထပ်စမ်းပါ");
+    scenes = arr.map((x) => ({ text: String(x.text || ""), img: String(x.img || "") })); draw();
+    log(`✅ ${scenes.length} ခန်း ရပြီ – ပြင်ချင်ရင် ပြင်ပြီး 🎬 နှိပ်ပါ`);
+  });
+  const loadImg = (src) => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = () => no(new Error("ပုံ မရဘူး")); im.src = src; });
+  async function aiImage(prompt, W, H, i) {
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 600))}?width=${W}&height=${H}&nologo=true&seed=${Date.now() % 100000 + i}`;
+    for (let k = 0; k < 4; k++) {
+      try { const r = await fetch(url); if (r.ok && /image/.test(r.headers.get("Content-Type") || "")) { const b = await r.blob(); return [await loadImg(URL.createObjectURL(b)), true]; } } catch (e) {}
+      log(`⏳ ပုံ ${i + 1} – ${(k + 1) * 5}s စောင့်ပြီး ပြန်စမ်းမယ်`); await sleep((k + 1) * 5000);
+    }
+    return [null, false];
+  }
+  async function frame(im, W, H, crop, text, i) { // 1.2x canvas so ffmpeg can pan
+    const c = document.createElement("canvas"); c.width = Math.round(W * 1.2 / 2) * 2; c.height = Math.round(H * 1.2 / 2) * 2;
+    const x = c.getContext("2d");
+    if (im) {
+      const sw = im.naturalWidth, sh = im.naturalHeight * (crop ? 0.94 : 1); // crop hides the free-image watermark
+      const sc = Math.max(c.width / sw, c.height / sh), dw = sw * sc, dh = sh * sc;
+      x.drawImage(im, 0, 0, sw, sh, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+    } else {
+      const g = x.createLinearGradient(0, 0, c.width, c.height); const hue = (i * 57) % 360;
+      g.addColorStop(0, `hsl(${hue},60%,30%)`); g.addColorStop(1, `hsl(${hue + 40},60%,12%)`); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+    }
+    const b = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+    return new Uint8Array(await b.arrayBuffer());
+  }
+  const pieces = (t) => (t.match(/[^။.!?！？]+[။.!?！？]*/g) || [t]).map((s) => s.trim()).filter(Boolean);
+  $("stMake").onclick = () => run(async () => {
+    if (!scenes.length) throw new Error("ဇာတ်ညွှန်း အရင်ရေးပါ (✍️)");
+    const own = $("stImg").value === "own", files = [...$("stFiles").files];
+    if (own && !files.length) throw new Error("ဓာတ်ပုံ အရင်ရွေးပါ");
+    const [W, H] = dims(), ff = await getFF(), names = [];
+    for (let i = 0; i < scenes.length; i++) {
+      const s = scenes[i]; if (!s.text.trim()) continue;
+      log(`🎬 ${i + 1}/${scenes.length} – ပုံ`);
+      let im = null, crop = false;
+      if (own) im = await loadImg(URL.createObjectURL(files[i % files.length])).catch(() => null);
+      else [im, crop] = await aiImage(s.img || s.text, W, H, i);
+      await ff.writeFile(`si${i}.jpg`, await frame(im, W, H, crop, s.text, i));
+      log(`🎬 ${i + 1}/${scenes.length} – အသံ`);
+      const v = await tts({ tr: s.text.trim(), g: $("ttsG").value || "m" });
+      const an = `sa${i}.${v.ext}`; await ff.writeFile(an, new Uint8Array(v.wav).slice());
+      const dur = (v.dur || 4) + 0.6;
+      const ps = pieces(s.text), tot = ps.reduce((n, p) => n + p.length, 0) || 1; let t0 = 0;
+      const subIn = [], ov = [];
+      for (let k = 0; k < ps.length; k++) {
+        const png = await subPng(ps[k], W); const pn = `ss${i}_${k}.png`; await ff.writeFile(pn, png.data);
+        const t1 = k === ps.length - 1 ? dur : t0 + (v.dur || 4) * ps[k].length / tot;
+        subIn.push("-i", pn); ov.push([t0, t1]); t0 = t1;
+      }
+      const dir = i % 4, D = dur.toFixed(2);
+      const xs = ["(iw-ow)*t/" + D, "(iw-ow)*(1-t/" + D + ")", "(iw-ow)/2", "(iw-ow)/2"][dir], ys = ["(ih-oh)/2", "(ih-oh)/2", "(ih-oh)*t/" + D, "(ih-oh)*(1-t/" + D + ")"][dir];
+      let fl = `[0:v]crop=${W}:${H}:x='${xs}':y='${ys}',fps=25,format=yuv420p[v0]`, last = "v0";
+      ov.forEach(([a, b], k) => { fl += `;[${last}][${k + 2}:v]overlay=(W-w)/2:H-h-H*0.1:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[o${k}]`; last = `o${k}`; });
+      fl += `;[1:a]aresample=44100,aformat=channel_layouts=mono,apad=pad_dur=0.6[a]`;
+      await ff.exec(["-loop", "1", "-t", D, "-i", `si${i}.jpg`, "-i", an, ...subIn, "-filter_complex", fl, "-map", `[${last}]`, "-map", "[a]", "-t", D, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-c:a", "aac", "-b:a", "96k", `sv${i}.mp4`]);
+      names.push(`sv${i}.mp4`); prog(((i + 1) / scenes.length) * 90);
+      if ($("engine").value !== "edge") await sleep(400);
+    }
+    if (!names.length) throw new Error("⚠️ စာကြောင်း မရှိသေးဘူး");
+    await ff.writeFile("st.txt", new TextEncoder().encode(names.map((n) => `file '${n}'`).join("\n")));
+    log("🎬 Video ပေါင်းနေတယ် (ဖုန်းမှာ မိနစ်အနည်းငယ်ကြာနိုင်)...");
+    await ff.exec(["-f", "concat", "-safe", "0", "-i", "st.txt", "-c", "copy", "-movflags", "+faststart", "story.mp4"]);
+    const data = await ff.readFile("story.mp4");
+    const blob = new Blob([data.buffer], { type: "video/mp4" }), url = URL.createObjectURL(blob);
+    const nm = "ai_video_" + Date.now() + ".mp4";
+    const r = $("result"); r.src = url; r.classList.add("show");
+    const a = $("dl"); a.href = url; a.download = nm; a.classList.remove("hidden"); a.textContent = "⬇️ Video Download";
+    lastOut = { blob, nm }; prog(100); log("✅ ပြီးပါပြီ!");
+    idb.set("h:" + Date.now(), { name: nm, blob }).then(renderHist);
+    r.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  const findB64 = (o, kind) => { if (!o || typeof o !== "object") return null; if (o.type === kind && o.data) return o; for (const v of Object.values(o)) { const r = findB64(v, kind); if (r) return r; } return null; };
+  $("stOmni").onclick = async () => {
+    const topic = $("stTopic").value.trim() || scenes.map((s) => s.img).join(". ");
+    if (!topic) return uiAlert("ဘာအကြောင်း video လဲ ရေးထည့်ပါ", "🎞️");
+    if (!(await uiConfirm("Gemini Omni video က အလကား မရပါ – billing ဖွင့်ထားတဲ့ key လိုတယ် (၁၅ စက္ကန့် တစ်ခုကို ငွေကျမယ်)။ Free key ဆို error ပြမယ်။ ဆက်လုပ်မလား?", "✨"))) return;
+    const ks = keys(); if (!ks.length) return uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑");
+    log("✨ AI video ထုတ်နေတယ် (မိနစ်အနည်းငယ်)..."); pill(true);
+    let last = "";
+    for (const k of ks) {
+      try {
+        const r = await fetch(`${geminiBase()}/v1beta/interactions?key=${encodeURIComponent(k)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "gemini-omni-1.2-flash", input: topic, response_format: { type: "video", aspect_ratio: $("stAR").value } }) });
+        const t = await r.text();
+        if (!r.ok) { last = `${r.status}: ${t.slice(0, 160)}`; continue; }
+        const v = findB64(JSON.parse(t), "video"); if (!v) { last = "video မပါ"; continue; }
+        const blob = new Blob([unb64(v.data)], { type: "video/mp4" }), url = URL.createObjectURL(blob), nm = "omni_" + Date.now() + ".mp4";
+        const rv = $("result"); rv.src = url; rv.classList.add("show");
+        const a = $("dl"); a.href = url; a.download = nm; a.classList.remove("hidden"); lastOut = { blob, nm };
+        idb.set("h:" + Date.now(), { name: nm, blob }).then(renderHist); pill(false); log("✅ ပြီးပါပြီ!"); return;
+      } catch (e) { last = String(e.message || e); }
+    }
+    pill(false);
+    uiAlert((/40[13]|429|billing|free tier|quota|not available/i.test(last) ? "💳 ဒီ key မှာ billing မဖွင့်ထားလို့ မရပါ – 🎬 အလကား Video ထုတ်တဲ့ ခလုတ်ကို သုံးပါ\n\n" : "❌ မရဘူး\n\n") + last);
   };
 })();
