@@ -478,3 +478,12 @@ body.dark .prows i{filter:saturate(1.2) brightness(.85)}
 .segtools button{width:auto;padding:4px 10px;font-size:12px;margin:0}
 .segsh{display:flex;gap:6px;margin:4px 0}
 .segsh button{width:auto;padding:2px 10px;font-size:12px;margin:0;background:var(--line,#2b3160)}
+/* v65: စာကြောင်း row ဘေးမထွက်အောင် */
+html,body{overflow-x:hidden;max-width:100%}
+#segs,.seg{max-width:100%;box-sizing:border-box;min-width:0}
+.seg .top{flex-wrap:wrap;gap:5px;row-gap:5px}
+.seg .top input[data-k="start"],.seg .top input[data-k="end"]{width:64px!important;min-width:0;flex:0 0 auto}
+.seg .top input.spk{width:2.6em!important;min-width:0;flex:0 0 auto}
+.seg .top select{max-width:118px;min-width:0;flex:0 1 auto}
+.seg .top .del{flex:0 0 auto}
+.segsh button{background:#fde7cf!important;color:#b45309!important;font-weight:700;opacity:1}
