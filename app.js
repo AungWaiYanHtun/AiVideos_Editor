@@ -331,7 +331,7 @@ Segments 3-7 seconds, ONE or two short sentences each, in order, not overlapping
 LISTEN to how each line is actually said in the original audio (shouting, crying, whispering, angry, scared, laughing, calm...) and keep the same emotion and intensity in the translation (use "!" for shouting, "..." for hesitation).
 Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful"), "spk": speaker label "A","B","C"... (the SAME person always gets the SAME label for the whole clip; different people get different labels – identify them by their voice), "age": "child","young","adult" or "old", "voice": very short English description of that speaker's natural voice (e.g. "deep husky middle-aged man", "soft high young girl")}.
 Only make a segment where a character ACTUALLY speaks – no segment during silence, music or action. "start"/"end" must be exactly when that line is heard. If one person talks for a long time, split it at their natural pauses into separate short segments with their real times.
-Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. Each "tr" must be speakable within its slot: short enough to say naturally within its slot (about 2.5-3 words or 6-8 syllables per second). Translate the MEANING correctly and naturally like a real professional drama dub in ${lang}; never invent dialogue that is not said.`;
+Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping.${MODE === "sub" ? " If the audio is a SONG: make ONE segment for EACH sung lyric line (every line, including repeated choruses) with its exact sung start/end time – never merge two lyric lines into one segment, never skip lines. If the audio is ALREADY in ${lang}: do NOT translate or rewrite – "tr" must be EXACTLY the words heard (verbatim lyrics, same as "orig")." : ""} Each "tr" must be speakable within its slot: short enough to say naturally within its slot (about 2.5-3 words or 6-8 syllables per second). Translate the MEANING correctly and naturally like a real professional drama dub in ${lang}; never invent dialogue that is not said.`;
   const reqBody = { contents: [{ parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 65536 } };
   let arr, why = "";
   for (const m of [...new Set(["gemini-3.8-flash", "gemini-3.6-flash", $("textModel").value.trim()])]) {
@@ -349,7 +349,7 @@ Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping. E
   segs = arr.filter((s) => s && s.tr).map((s) => ({ start: +s.start || 0, end: +s.end || (+s.start + 2), orig: s.orig || "", tr: String(s.tr).trim(), g: MODE === "recap" ? g : (s.g === "f" ? "f" : "m"), emo: EMO[s.emo] ? s.emo : "normal", how: String(s.how || "").slice(0, 80), spk: MODE === "recap" ? "N" : String(s.spk || (s.g === "f" ? "F" : "M")).trim().slice(0, 3).toUpperCase(), age: ["child", "young", "adult", "old"].includes(s.age) ? s.age : "adult", voice: String(s.voice || "").slice(0, 60) }));
   segs.sort((a, b) => a.start - b.start);
   fitDur(true);
-  segs = splitLong(segs);
+  segs = MODE === "sub" ? splitPhr(segs) : splitLong(segs);
   renderSegs(); saveSegs();
   if (MODE !== "recap") { const m = speakerMap(); log("👥 ဇာတ်ကောင် " + Object.entries(m).map(([id, v]) => `${id}${v.g === "f" ? "♀" : "♂"}→${v.voice}`).join(", ")); }
   prog(100);
@@ -407,6 +407,46 @@ function fitDur(auto) {
   log(`📏 အချိန်တွေ video (${duration.toFixed(1)}s) ကိုကျော်နေလို့ အချိုးကျ ညှိလိုက်တယ်`);
   return true;
 }
+// v64: ရှည်တဲ့ စာကြောင်းကို သီချင်းစာကြောင်းတစ်ကြောင်းချင်း ခွဲ (အချိန် အချိုးကျ ခန့်မှန်း)
+function splitPhr(arr, maxLen = 48) {
+  const out = [];
+  for (const s of arr) {
+    let parts = String(s.tr).split(/(?<=\.\.\.|…|။|!|\?)\s*|\n+/).map((x) => x.trim()).filter((x) => x && !/^[.…။]+$/.test(x));
+    parts = parts.flatMap((p) => {
+      if (p.length <= maxLen) return [p];
+      const w = p.split(/\s+/).filter(Boolean); if (w.length < 2) return [p];
+      const n = Math.ceil(p.length / maxLen), tgt = p.length / n, res = []; let cur = "";
+      for (const b of w) { if (cur && (cur + " " + b).length > tgt * 1.15 && res.length < n - 1) { res.push(cur); cur = b; } else cur = cur ? cur + " " + b : b; }
+      if (cur) res.push(cur); return res;
+    });
+    if (parts.length < 2) { out.push(s); continue; }
+    const tot = parts.reduce((n, p) => n + p.length, 0), span = s.end - s.start; let t0 = s.start;
+    parts.forEach((p, i) => { const d = span * p.length / tot; out.push({ ...s, start: +t0.toFixed(2), end: +(t0 + d - (i < parts.length - 1 ? 0.05 : 0)).toFixed(2), tr: p, orig: i === 0 ? s.orig : "" }); t0 += d; });
+  }
+  return out;
+}
+// v66: သီချင်းဖွင့်ထားပြီး စာကြောင်းစတိုင်း နှိပ် → အချိန်အမှန်
+function tapSync() {
+  const v = $("preview"); if (!v || !v.src || !segs.length) return uiAlert("Video နဲ့ စာကြောင်း အရင်ရှိရမယ်", "👆");
+  let i = 0; const lag = 0.25; // လက်နှိပ်တာ နောက်ကျတာကို နုတ်
+  const p = document.createElement("div"); p.id = "tapP";
+  p.innerHTML = `<div class="tpn"></div><div class="tpt"></div><button type="button" class="tpb">👆 စပြီ</button><div class="tpr"><button type="button" class="tpu">↩️</button><button type="button" class="tpx">⏹ ပြီးပြီ</button></div>`;
+  document.body.appendChild(p);
+  const show = () => { p.querySelector(".tpn").textContent = i < segs.length ? `${i + 1}/${segs.length} – ဒီစာကြောင်း စဆိုတာနဲ့ နှိပ်ပါ` : "အကုန်ပြီးပြီ – ⏹ နှိပ်ပါ"; p.querySelector(".tpt").textContent = segs[i]?.tr || ""; };
+  const fin = () => { const last = segs[segs.length - 1]; if (i >= segs.length && last && last.end <= last.start) last.end = +Math.min(duration || v.currentTime, last.start + 6).toFixed(2);
+    v.pause(); p.remove(); renderSegs(); saveSegs(); toast(`${Math.min(i, segs.length)} ကြောင်း ညှိပြီး`, "ok"); };
+  p.querySelector(".tpb").onclick = () => {
+    if (i >= segs.length) return;
+    const t = Math.max(0, +(v.currentTime - lag).toFixed(2));
+    if (i > 0) segs[i - 1].end = Math.max(segs[i - 1].start + 0.3, +(t - 0.05).toFixed(2));
+    segs[i].start = t; segs[i].end = t; i++;
+    if (i >= segs.length) segs[i - 1].end = +Math.min(duration || t + 5, t + 6).toFixed(2);
+    window.paintSub?.(); show();
+  };
+  p.querySelector(".tpu").onclick = () => { if (i > 0) { i--; v.currentTime = Math.max(0, (segs[i - 1]?.start ?? 0)); } show(); };
+  p.querySelector(".tpx").onclick = fin;
+  window.scrollTo({ top: 0, behavior: "smooth" }); v.currentTime = 0; v.play().catch(() => {}); show();
+}
 function shiftFrom(i, d) {
   for (let j = i; j < segs.length; j++) { const s = segs[j]; s.start = Math.max(0, +(s.start + d).toFixed(2)); s.end = Math.max(s.start + 0.3, +(s.end + d).toFixed(2)); }
   renderSegs(); saveSegs();
@@ -414,8 +454,11 @@ function shiftFrom(i, d) {
 function renderSegs() {
   const box = $("segs"); box.innerHTML = "";
   if (!$("segFit")) { const t = document.createElement("div"); t.id = "segFit"; t.className = "segtools";
-    t.innerHTML = `<button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
-    box.parentNode.insertBefore(t, box); t.querySelector("#btnFit").onclick = () => { if (fitDur(false)) { renderSegs(); saveSegs(); } }; }
+    t.innerHTML = `<button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnTap">👆 နှိပ်ပြီး ညှိ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
+    box.parentNode.insertBefore(t, box); t.querySelector("#btnFit").onclick = () => { if (fitDur(false)) { renderSegs(); saveSegs(); } };
+    t.querySelector("#btnTap").onclick = tapSync;
+    t.querySelector("#btnOrig").onclick = () => { let n = 0; segs.forEach((s) => { if (s.orig && s.orig.trim()) { s.tr = s.orig.trim(); n++; } }); renderSegs(); saveSegs(); toast(n ? `${n} ကြောင်း မူရင်းစာနဲ့ အစားထိုးပြီး` : "မူရင်းစာ မရှိဘူး", "ok"); };
+    t.querySelector("#btnSplit").onclick = () => { const n = segs.length; segs = splitPhr(segs); renderSegs(); saveSegs(); toast(segs.length > n ? `${n} → ${segs.length} ကြောင်း ခွဲပြီး` : "ခွဲစရာ မရှိတော့ဘူး", "ok"); }; }
   $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length;
   segs.forEach((s, i) => {
     const d = document.createElement("div"); d.className = "seg";
