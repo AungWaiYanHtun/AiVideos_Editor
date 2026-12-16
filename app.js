@@ -502,6 +502,58 @@ function tapSync() {
   p.querySelector(".tpx").onclick = fin;
   window.scrollTo({ top: 0, behavior: "smooth" }); v.currentTime = 0; v.play().catch(() => {}); show();
 }
+// v79: CapCut-style timeline – drag blocks to move, pull edges to trim, scroll to seek
+function tlEdit() {
+  const v = $("preview"); if (!v || !v.src || !segs.length) return uiAlert("Video နဲ့ စာကြောင်း အရင်ရှိရမယ်", "🎞️");
+  const D = duration || v.duration || Math.max(...segs.map((s) => s.end)) + 2;
+  let PX = 80, sel = -1, raf = 0, prog = false;
+  const bak = JSON.stringify(segs.map((s) => [s.start, s.end]));
+  const p = document.createElement("div"); p.id = "tlP";
+  p.innerHTML = `<div class="tlh"><button type="button" class="tlpl">▶</button><span class="tlt">0.0s</span><span class="tltx"></span><button type="button" class="tlz" data-z="-">−</button><button type="button" class="tlz" data-z="+">+</button></div><div class="tlw"><div class="tlin"><div class="tlr"></div><div class="tlb"></div></div><i class="tlph"></i></div><div class="tlf"><button type="button" class="tlu">↩️ မူလ</button><button type="button" class="tlok">✅ ပြီးပြီ</button></div>`;
+  document.body.appendChild(p); document.body.classList.add("tlon");
+  const w = p.querySelector(".tlw"), inn = p.querySelector(".tlin"), rul = p.querySelector(".tlr"), lane = p.querySelector(".tlb"), tt = p.querySelector(".tlt"), tx = p.querySelector(".tltx"), pl = p.querySelector(".tlpl");
+  const pad = () => w.clientWidth / 2;
+  const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  function layout() {
+    const P = pad(); inn.style.width = D * PX + 2 * P + "px"; inn.style.paddingLeft = P + "px";
+    const step = PX >= 60 ? 1 : PX >= 25 ? 2 : 5; let h = "";
+    for (let t = 0; t <= D; t += step) h += `<span style="left:${P + t * PX}px">${t % (step * 2) ? "·" : fmt(t)}</span>`;
+    rul.innerHTML = h; lane.innerHTML = "";
+    segs.forEach((s, i) => { const b = document.createElement("div"); b.className = "tlk" + (i === sel ? " sel" : ""); b.dataset.i = i;
+      b.innerHTML = `<em class="hl"></em><span></span><em class="hr"></em>`; b.querySelector("span").textContent = s.tr || s.orig || ""; lane.appendChild(b); place(b, s); });
+  }
+  function place(b, s) { b.style.left = pad() + s.start * PX + "px"; b.style.width = Math.max(14, (s.end - s.start) * PX) + "px"; }
+  function seekTo(t) { prog = true; w.scrollLeft = t * PX; requestAnimationFrame(() => (prog = false)); }
+  function info() { const t = v.currentTime; tt.textContent = t.toFixed(1) + "s"; const s = segs.find((x) => t >= x.start && t < x.end); tx.textContent = s ? s.tr || s.orig || "" : ""; }
+  w.addEventListener("scroll", () => { if (prog || !v.paused) return; v.currentTime = Math.min(D, Math.max(0, w.scrollLeft / PX)); info(); }, { passive: true });
+  w.addEventListener("pointerdown", (e) => { if (!e.target.closest(".tlk") && !v.paused) v.pause(); });
+  const tick = () => { if (!v.paused) { seekTo(v.currentTime); info(); raf = requestAnimationFrame(tick); } };
+  pl.onclick = () => { if (v.paused) { v.play().catch(() => {}); } else v.pause(); };
+  const onPlay = () => { pl.textContent = "⏸"; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }, onPause = () => { pl.textContent = "▶"; cancelAnimationFrame(raf); info(); };
+  v.addEventListener("play", onPlay); v.addEventListener("pause", onPause);
+  p.querySelectorAll(".tlz").forEach((z) => (z.onclick = () => { const t = v.currentTime; PX = Math.min(240, Math.max(12, z.dataset.z === "+" ? PX * 1.5 : PX / 1.5)); layout(); seekTo(t); }));
+  let drag = null;
+  lane.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".tlk"); if (!b) return; e.preventDefault(); v.pause();
+    const i = +b.dataset.i, s = segs[i]; sel = i; lane.querySelectorAll(".tlk").forEach((k) => k.classList.toggle("sel", k === b)); tx.textContent = s.tr || s.orig || "";
+    drag = { b, i, x: e.clientX, s0: s.start, e0: s.end, m: e.target.classList.contains("hl") ? "l" : e.target.classList.contains("hr") ? "r" : "m", mv: false };
+    b.setPointerCapture(e.pointerId);
+  });
+  lane.addEventListener("pointermove", (e) => {
+    if (!drag) return; const d = (e.clientX - drag.x) / PX; if (Math.abs(e.clientX - drag.x) > 3) drag.mv = true; if (!drag.mv) return;
+    const s = segs[drag.i], lo = segs[drag.i - 1]?.end ?? 0, hi = segs[drag.i + 1]?.start ?? D, len = drag.e0 - drag.s0, MIN = 0.3;
+    if (drag.m === "m") { let st = Math.min(Math.max(lo, drag.s0 + d), hi - len); s.start = +Math.max(lo, st).toFixed(2); s.end = +Math.min(hi, s.start + len).toFixed(2); }
+    else if (drag.m === "l") s.start = +Math.min(Math.max(lo, drag.s0 + d), s.end - MIN).toFixed(2);
+    else s.end = +Math.max(Math.min(hi, drag.e0 + d), s.start + MIN).toFixed(2);
+    place(drag.b, s); v.currentTime = drag.m === "r" ? s.end : s.start; tt.textContent = v.currentTime.toFixed(1) + "s"; window.paintSub?.();
+  });
+  const up = () => { if (!drag) return; const s = segs[drag.i]; if (!drag.mv) { seekTo(s.start); v.currentTime = s.start; v.play().catch(() => {}); } drag = null; };
+  lane.addEventListener("pointerup", up); lane.addEventListener("pointercancel", up);
+  const close = () => { v.pause(); cancelAnimationFrame(raf); v.removeEventListener("play", onPlay); v.removeEventListener("pause", onPause); p.remove(); document.body.classList.remove("tlon"); renderSegs(); saveSegs(); window.paintSub?.(); };
+  p.querySelector(".tlok").onclick = () => { close(); toast("🎞️ အချိန် ညှိပြီး သိမ်းထားပြီ", "ok"); };
+  p.querySelector(".tlu").onclick = () => { JSON.parse(bak).forEach(([a, b], i) => { if (segs[i]) { segs[i].start = a; segs[i].end = b; } }); layout(); seekTo(v.currentTime); window.paintSub?.(); };
+  window.scrollTo({ top: 0, behavior: "smooth" }); v.pause(); layout(); seekTo(v.currentTime || 0); info();
+}
 function shiftFrom(i, d) {
   for (let j = i; j < segs.length; j++) { const s = segs[j]; s.start = Math.max(0, +(s.start + d).toFixed(2)); s.end = Math.max(s.start + 0.3, +(s.end + d).toFixed(2)); }
   renderSegs(); saveSegs();
@@ -539,9 +591,9 @@ async function lyrFix() {
 function renderSegs() {
   const box = $("segs"); box.innerHTML = "";
   if (!$("segFit")) { const t = document.createElement("div"); t.id = "segFit"; t.className = "segtools";
-    t.innerHTML = `<button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnTap">👆 နှိပ်ပြီး ညှိ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><button type="button" id="btnLyr">📝 စာအမှန် ထည့်</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
+    t.innerHTML = `<button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnTL">🎞️ Timeline နဲ့ ညှိ</button><button type="button" id="btnTap">👆 နှိပ်ပြီး ညှိ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><button type="button" id="btnLyr">📝 စာအမှန် ထည့်</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
     box.parentNode.insertBefore(t, box); t.querySelector("#btnFit").onclick = () => { if (fitDur(false)) { renderSegs(); saveSegs(); } };
-    t.querySelector("#btnTap").onclick = tapSync; t.querySelector("#btnLyr").onclick = lyrFix;
+    t.querySelector("#btnTap").onclick = tapSync; t.querySelector("#btnTL").onclick = tlEdit; t.querySelector("#btnLyr").onclick = lyrFix;
     t.querySelector("#btnOrig").onclick = () => { let n = 0; segs.forEach((s) => { if (s.orig && s.orig.trim()) { s.tr = s.orig.trim(); n++; } }); renderSegs(); saveSegs(); toast(n ? `${n} ကြောင်း မူရင်းစာနဲ့ အစားထိုးပြီး` : "မူရင်းစာ မရှိဘူး", "ok"); };
     t.querySelector("#btnSplit").onclick = () => { const n = segs.length; segs = splitPhr(segs); renderSegs(); saveSegs(); toast(segs.length > n ? `${n} → ${segs.length} ကြောင်း ခွဲပြီး` : "ခွဲစရာ မရှိတော့ဘူး", "ok"); }; }
   $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length;
