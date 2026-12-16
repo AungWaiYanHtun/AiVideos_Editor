@@ -534,15 +534,22 @@ function tlMount() {
     TL.cur = -2; pick(TL.sel < segs.length ? TL.sel : -1); TL.cap(); };
   lane.addEventListener("click", (e) => { const b = e.target.closest(".tlk"); if (!b) return; const i = +b.dataset.i; pick(i); playLine(i); });
   let tmr = 0;
-  ctl.querySelectorAll("button[data-a]").forEach((btn) => (btn.onclick = () => {
+  const step = (a, d) => {
     const i = TL.sel, s = segs[i]; if (!s) return; if (!TL.bak) TL.bak = segs.map((x) => [x.start, x.end]);
-    const d = +btn.dataset.d, MIN = 0.3, pv = segs[i - 1], nx = segs[i + 1], r = (x) => +x.toFixed(2);
-    if (btn.dataset.a === "s") { s.start = r(Math.max(0, Math.min(s.end - MIN, s.start + d)));
-      if (pv && s.start < pv.end) { if (s.start - pv.start >= MIN) pv.end = s.start; else s.start = r(pv.start + MIN), pv.end = s.start; delete pv.audio; } }
-    else { s.end = r(Math.min(D(), Math.max(s.start + MIN, s.end + d)));
-      if (nx && s.end > nx.start) { if (nx.end - s.end >= MIN) nx.start = s.end; else s.end = r(nx.end - MIN), nx.start = s.end; delete nx.audio; } }
-    delete s.audio; saveSegs(); pick(i); TL.cur = -2; v.pause(); v.currentTime = btn.dataset.a === "s" ? s.start : Math.max(s.start, s.end - 0.05); TL.cap();
-    clearTimeout(tmr); tmr = setTimeout(() => playLine(i), 700); }));
+    const MIN = 0.3, pv = segs[i - 1], nx = segs[i + 1], r = (x) => +x.toFixed(2), end = D();
+    const pushN = () => { if (nx && s.end > nx.start) { nx.start = s.end; if (nx.end - nx.start < MIN) nx.end = r(Math.min(end, nx.start + MIN)); delete nx.audio; } };
+    const pushP = () => { if (pv && s.start < pv.end) { pv.end = s.start; if (pv.end - pv.start < MIN) pv.start = r(Math.max(0, pv.end - MIN)); delete pv.audio; } };
+    if (a === "s") { s.start = r(Math.max(0, Math.min(end - MIN, s.start + d))); if (s.end - s.start < MIN) { s.end = r(s.start + MIN); pushN(); } pushP(); }
+    else { s.end = r(Math.max(MIN, Math.min(end, s.end + d))); if (s.end - s.start < MIN) { s.start = r(s.end - MIN); pushP(); } pushN(); }
+    delete s.audio; saveSegs(); pick(i); TL.cur = -2; v.pause(); v.currentTime = a === "s" ? s.start : Math.max(s.start, s.end - 0.05); TL.cap();
+    clearTimeout(tmr); tmr = setTimeout(() => playLine(i), 800); };
+  ctl.querySelectorAll("button[data-a]").forEach((btn) => {
+    let rep = 0, hold = 0; const stop = () => { clearTimeout(hold); clearInterval(rep); };
+    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); stop(); step(btn.dataset.a, +btn.dataset.d);
+      hold = setTimeout(() => (rep = setInterval(() => step(btn.dataset.a, +btn.dataset.d), 120)), 450); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, stop));
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  });
   const tick = () => { if (TL.stop && v.currentTime >= TL.stop) { TL.stop = 0; v.pause(); } TL.cap(); if (!v.paused) TL.raf = requestAnimationFrame(tick); };
   pl.onclick = () => { TL.stop = 0; v.paused ? v.play().catch(() => {}) : v.pause(); };
   v.addEventListener("play", () => { pl.textContent = "⏸"; cancelAnimationFrame(TL.raf); TL.raf = requestAnimationFrame(tick); });
@@ -1641,4 +1648,53 @@ function blurRect() {
   v.addEventListener("loadedmetadata", paint); addEventListener("resize", place);
   document.addEventListener("click", (e) => { if (e.target.closest(".chip.tog")) setTimeout(paint, 0); });
   window.paintSub = paint; mark(); paint();
+})();
+
+// ---------- v84 account: Gmail+password register, username/Gmail login, Telegram login, cloud sync (videos stay on phone) ----------
+(function () {
+  const box = $("acc"); if (!box) return;
+  const S = () => (localStorage.getItem("ry_auth") || "").replace(/\/+$/, ""), T = () => localStorage.getItem("ry_tok") || "";
+  const me = () => { try { return JSON.parse(localStorage.getItem("ry_me") || "null"); } catch (e) { return null; } };
+  const api = async (path, body, method) => {
+    const r = await fetch(S() + path, { method: method || (body ? "POST" : "GET"), headers: { "content-type": "application/json", ...(T() ? { authorization: "Bearer " + T() } : {}) }, body: body ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined });
+    const j = await r.json().catch(() => ({ err: "Server error " + r.status })); if (!r.ok || j.err) { if (r.status === 401 && T() && path.startsWith("/data")) out(true); throw new Error(j.err || "Error " + r.status); } return j; };
+  const SKIP = ["ry_tok", "ry_me", "ry_auth", "dm_pimg"];
+  const pack = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(ry_|dm_)/.test(k) && !SKIP.includes(k)) o[k] = localStorage.getItem(k); } return JSON.stringify({ at: Date.now(), ls: o }); };
+  const done = async (j) => { localStorage.setItem("ry_tok", j.token); localStorage.setItem("ry_me", JSON.stringify(j.user)); paint(); toast("✅ " + j.user.name + " ဝင်ပြီး", "ok");
+    try { const d = (await api("/data")).data; if (d && d.ls && (await uiModal({ icon: "☁️", text: "Cloud ထဲမှာ သိမ်းထားတာ ရှိတယ်။ ဒီဖုန်းထဲ ပြန်ယူမလား?", ok: "ပြန်ယူမယ်", cancel: "မယူဘူး" }))) pull(d); } catch (e) {} };
+  const pull = (d) => { Object.entries(d.ls).forEach(([k, v]) => localStorage.setItem(k, v)); toast("✅ ပြန်ယူပြီး – app ပြန်ဖွင့်နေတယ်", "ok"); setTimeout(() => location.reload(), 900); };
+  const out = (silent) => { localStorage.removeItem("ry_tok"); localStorage.removeItem("ry_me"); paint(); if (!silent) toast("Logout လုပ်ပြီး", "ok"); };
+  window.ryTg = async (u) => { document.querySelector(".mshade")?.click(); try { await done(await api("/tg", u)); } catch (e) { toast(e.message, "err"); } };
+  async function open(tab) {
+    const f = document.createElement("div"); f.className = "accf";
+    f.innerHTML = `<div class="acct"><button type="button" data-t="in">Login</button><button type="button" data-t="up">Register</button></div>
+      <input class="aS" placeholder="Server URL (https://...workers.dev)" inputmode="url">
+      <input class="aU" placeholder="Username" autocomplete="username" autocapitalize="none">
+      <input class="aE" placeholder="Gmail" type="email" autocomplete="email" autocapitalize="none">
+      <input class="aI" placeholder="Username သို့ Gmail" autocomplete="username" autocapitalize="none">
+      <input class="aP" placeholder="Password" type="password" autocomplete="current-password">
+      <div class="atg"></div>`;
+    const q = (c) => f.querySelector(c), set = (t) => { tab = t; f.querySelectorAll(".acct button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+      q(".aU").hidden = q(".aE").hidden = t !== "up"; q(".aI").hidden = t !== "in"; };
+    f.querySelectorAll(".acct button").forEach((b) => (b.onclick = () => set(b.dataset.t))); set(tab || "in");
+    q(".aS").value = S(); q(".aS").hidden = !!S();
+    if (S()) api("/cfg").then((c) => { if (!c.bot) return; const s = document.createElement("script"); s.async = true; s.src = "https://telegram.org/js/telegram-widget.js?22";
+      s.setAttribute("data-telegram-login", c.bot); s.setAttribute("data-size", "large"); s.setAttribute("data-radius", "12"); s.setAttribute("data-onauth", "ryTg(user)"); s.setAttribute("data-request-access", "write"); q(".atg").appendChild(s); }).catch(() => {});
+    if (!(await uiModal({ icon: "🔐", title: "RecapYoon Account", ok: "ဝင်မယ်", cancel: "မလုပ်တော့ဘူး", extra: f }))) return;
+    if (q(".aS").value.trim()) localStorage.setItem("ry_auth", q(".aS").value.trim());
+    if (!S()) { toast("Server URL ထည့်ပါ", "err"); return open(tab); }
+    try { await done(tab === "up" ? await api("/register", { username: q(".aU").value, email: q(".aE").value, password: q(".aP").value }) : await api("/login", { id: q(".aI").value, password: q(".aP").value })); }
+    catch (e) { toast(e.message, "err"); open(tab); }
+  }
+  function paint() {
+    const u = T() && me();
+    if (!u) { box.innerHTML = `<button type="button" class="accb">🔐 Login / Register</button>`; box.querySelector("button").onclick = () => open("in"); return; }
+    box.innerHTML = `<div class="accu"><b></b><small></small></div><div class="accr"><button type="button" data-a="up">☁️ သိမ်း</button><button type="button" data-a="down">⬇️ ပြန်ယူ</button><button type="button" data-a="out">Logout</button></div>`;
+    box.querySelector("b").textContent = "👤 " + u.name; box.querySelector("small").textContent = u.email || (u.tg ? "Telegram @" + u.tg : "");
+    box.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => {
+      try { if (b.dataset.a === "up") { await api("/data", pack(), "PUT"); toast("☁️ Cloud ထဲ သိမ်းပြီး", "ok"); }
+        else if (b.dataset.a === "down") { const d = (await api("/data")).data; if (!d) return toast("Cloud ထဲ ဘာမှ မသိမ်းရသေးဘူး", "ok"); if (await uiConfirm("ဒီဖုန်းထဲက setting တွေကို cloud ထဲကဟာနဲ့ အစားထိုးမလား?", "⬇️")) pull(d); }
+        else if (await uiConfirm("Logout လုပ်မလား?", "👋")) out(); } catch (e) { toast(e.message, "err"); } }));
+  }
+  paint();
 })();

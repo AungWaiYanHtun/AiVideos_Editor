@@ -555,7 +555,7 @@ body.dark .chips .chip:not(.on):not(.sel):not(.active),body.dark input,body.dark
 .tlw{overflow-x:auto;scrollbar-width:none;padding:4px 10px}
 .tlw::-webkit-scrollbar{display:none}
 .tlb{display:flex;gap:6px;width:max-content}
-.tlk{flex:none;display:flex;align-items:center;gap:4px;width:auto!important;max-width:150px;min-width:60px;margin:0!important;padding:8px 10px!important;border-radius:10px!important;background:#f2a313!important;color:#1d1300!important;border:2px solid transparent!important;box-shadow:none!important;font-size:12px!important;font-weight:700}
+.tlk{touch-action:manipulation;flex:none;display:flex;align-items:center;gap:4px;width:auto!important;max-width:150px;min-width:60px;margin:0!important;padding:8px 10px!important;border-radius:10px!important;background:#f2a313!important;color:#1d1300!important;border:2px solid transparent!important;box-shadow:none!important;font-size:12px!important;font-weight:700}
 .tlk small{font-size:10px;opacity:.7}
 .tlk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tlk.now{background:#ffd27a!important}
@@ -563,7 +563,7 @@ body.dark .chips .chip:not(.on):not(.sel):not(.active),body.dark input,body.dark
 .tlc{padding:6px 10px 0;display:grid;gap:6px}.tlc.hidden{display:none}
 .tlrw{display:flex;align-items:center;gap:8px}
 .tlrw span{width:34px;font-size:13px;opacity:.8}
-.tlrw button{width:52px!important;margin:0!important;padding:6px 0!important;border-radius:10px!important;background:#ffffff26!important;color:#fff!important;border:0!important;font-size:20px!important;font-weight:800;box-shadow:none!important}
+.tlrw button{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;width:52px!important;margin:0!important;padding:6px 0!important;border-radius:10px!important;background:#ffffff26!important;color:#fff!important;border:0!important;font-size:20px!important;font-weight:800;box-shadow:none!important}
 .tlrw b{flex:1;text-align:center;font-variant-numeric:tabular-nums;font-size:14px}
 .tlc .tled{width:100%;box-sizing:border-box;margin:0;padding:7px 10px;border-radius:10px;font-size:14px;background:#ffffff14!important;color:#fff!important;border:1px solid #ffffff33!important}
 #liveCap{position:absolute;left:5%;right:5%;transform:translateY(-50%);text-align:center;color:#fff;font-weight:700;font-size:16px;line-height:1.4;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000;pointer-events:none;z-index:3}
@@ -590,3 +590,14 @@ body.dark .pbtns a::before,body.dark .pbtns button::before,body.dark .pstat>div:
 /* v81 readable tool buttons */
 .segtools button{color:var(--ink)!important;font-size:12px!important}
 .lyrCk{display:flex;gap:6px;align-items:flex-start;font-size:13px;text-align:left;margin:4px 0 10px;line-height:1.5}.lyrCk input{margin-top:3px;flex:none;width:auto}
+
+.acc{margin-top:12px}
+.accb{width:100%}
+.accu{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px}.accu small{color:var(--mut);font-size:11.5px}
+.accr{display:flex;gap:6px}.accr button{flex:1;margin:0!important;padding:8px 4px!important;font-size:12.5px!important}
+.accf{width:100%;display:grid;gap:8px;margin-bottom:10px}
+.accf input{width:100%;box-sizing:border-box;margin:0!important;border-radius:12px!important;font-size:14px!important;padding:10px 12px!important}
+.accf input[hidden]{display:none}
+.acct{display:flex;gap:6px}.acct button{flex:1;margin:0!important;padding:7px!important;font-size:13px!important;background:var(--soft)!important;color:var(--ink)!important;box-shadow:none!important}
+.acct button.on{background:var(--blue)!important;color:#fff!important}
+.atg{display:flex;justify-content:center;min-height:0}
