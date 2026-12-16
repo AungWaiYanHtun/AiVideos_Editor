@@ -247,7 +247,7 @@ $("file").onchange = () => {
   const v = $("preview");
   v.src = URL.createObjectURL(file);
   v.classList.add("show"); $("vClear").classList.remove("hidden");
-  v.onloadedmetadata = () => {
+  v.onloadedmetadata = () => { setTimeout(tlSync, 0);
     duration = v.duration; vW = v.videoWidth; vH = v.videoHeight;
     $("vinfo").textContent = `${fmt(duration)} · ${vW}x${vH} · ${(file.size / 1e6).toFixed(1)} MB`;
     if (file.size > 150e6) $("vinfo").textContent += " ⚠️ ဖိုင်ကြီးလွန်းရင် ဖုန်းမှာ မနိုင်နိုင်ပါ";
@@ -386,7 +386,7 @@ Segments 3-7 seconds, ONE or two short sentences each, in order, not overlapping
 LISTEN to how each line is actually said in the original audio (shouting, crying, whispering, angry, scared, laughing, calm...) and keep the same emotion and intensity in the translation (use "!" for shouting, "..." for hesitation).
 Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful"), "spk": speaker label "A","B","C"... (the SAME person always gets the SAME label for the whole clip; different people get different labels – identify them by their voice), "age": "child","young","adult" or "old", "voice": very short English description of that speaker's natural voice (e.g. "deep husky middle-aged man", "soft high young girl")}.
 Only make a segment where a character ACTUALLY speaks – no segment during silence, music or action. "start"/"end" must be exactly when that line is heard. If one person talks for a long time, split it at their natural pauses into separate short segments with their real times.
-Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping.${MODE === "sub" ? " If the audio is a SONG: make ONE segment for EACH sung lyric line (every line, including repeated choruses) with its exact sung start/end time – never merge two lyric lines into one segment, never skip lines. If the audio is ALREADY in ${lang}: do NOT translate or rewrite – tr must be EXACTLY the words heard (verbatim lyrics, same as orig)." + (lyrGet() ? " The CORRECT lyrics are given below, one line per segment, in order. Use them EXACTLY (same spelling) as orig and tr – do not change a single word; your only job is to find when each line is sung.\nLYRICS:\n" + lyrGet() + "\n" : "") : ""} Each "tr" must be speakable within its slot: short enough to say naturally within its slot (about 2.5-3 words or 6-8 syllables per second). Translate the MEANING correctly and naturally like a real professional drama dub in ${lang}; never invent dialogue that is not said.`;
+Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping.${MODE === "sub" ? " If the audio is a SONG: make ONE segment for EACH sung lyric line (every line, including repeated choruses) with its exact sung start/end time – never merge two lyric lines into one segment, never skip lines. If the audio is ALREADY in ${lang}: do NOT translate or rewrite – tr must be EXACTLY the words heard (verbatim lyrics, same as orig)." + (lyrGet() && lyrAI() ? " The CORRECT lyrics are given below, but their line breaks may be wrong or missing. YOU split them into segments exactly the way they are SUNG (one sung phrase per segment, in order, with its exact sung start/end time). Every segment's orig and tr must be copied EXACTLY from these lyrics, character for character, in order – never fix, change, add, translate or drop a word; if a part is sung again, it is written again in the lyrics.\nLYRICS:\n" + lyrGet() + "\n" : "") + (lyrGet() && !lyrAI() ? " The CORRECT lyrics are given below, one line per segment, in order. Use them EXACTLY (same spelling) as orig and tr – do not change a single word; your only job is to find when each line is sung.\nLYRICS:\n" + lyrGet() + "\n" : "") : ""} Each "tr" must be speakable within its slot: short enough to say naturally within its slot (about 2.5-3 words or 6-8 syllables per second). Translate the MEANING correctly and naturally like a real professional drama dub in ${lang}; never invent dialogue that is not said.`;
   const reqBody = { contents: [{ parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 65536 } };
   let arr, why = "";
   for (const m of [...new Set(["gemini-3.8-flash", "gemini-3.6-flash", $("textModel").value.trim()])]) {
@@ -405,12 +405,13 @@ Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping.${
   segs.sort((a, b) => a.start - b.start);
   fitDur(true);
   segs = MODE === "sub" ? splitPhr(segs) : splitLong(segs);
+  if (MODE === "sub" && lyrGet() && lyrAI()) { segs = lyrSnap(segs, lyrGet()); log("📝 သင့်စာအတိုင်း (စာလုံး မပြောင်းဘဲ) " + segs.length + " ကြောင်း ခွဲပြီး"); }
   renderSegs(); saveSegs();
   if (MODE !== "recap") { const m = speakerMap(); log("👥 ဇာတ်ကောင် " + Object.entries(m).map(([id, v]) => `${id}${v.g === "f" ? "♀" : "♂"}→${v.voice}`).join(", ")); }
   prog(100);
   log(`✅ စာကြောင်း ${segs.length} ကြောင်းရပြီ။`);
 }
-$("btnTranscribe").onclick = () => run(async () => { await doTranscribe(); $("segBox").open = true; log("✏️ အောက်က \"စာသား ပြင်မယ်\" မှာ ပြင်ပြီး စတင်မယ် နှိပ်ပါ"); });
+$("btnTranscribe").onclick = () => run(async () => { await doTranscribe(); log("🎞️ Video အောက်က timeline မှာ ညှိ/ပြင်ပြီး စတင်မယ် နှိပ်ပါ"); });
 
 $("btnPaste").onclick = () => {
   const lines = $("paste").value.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -502,58 +503,67 @@ function tapSync() {
   p.querySelector(".tpx").onclick = fin;
   window.scrollTo({ top: 0, behavior: "smooth" }); v.currentTime = 0; v.play().catch(() => {}); show();
 }
-// v79: CapCut-style timeline – drag blocks to move, pull edges to trim, scroll to seek
-function tlEdit() {
-  const v = $("preview"); if (!v || !v.src || !segs.length) return uiAlert("Video နဲ့ စာကြောင်း အရင်ရှိရမယ်", "🎞️");
-  const D = duration || v.duration || Math.max(...segs.map((s) => s.end)) + 2;
-  let PX = 80, sel = -1, raf = 0, prog = false;
-  const bak = JSON.stringify(segs.map((s) => [s.start, s.end]));
-  const p = document.createElement("div"); p.id = "tlP";
-  p.innerHTML = `<div class="tlh"><button type="button" class="tlpl">▶</button><span class="tlt">0.0s</span><span class="tltx"></span><button type="button" class="tlz" data-z="-">−</button><button type="button" class="tlz" data-z="+">+</button></div><div class="tlw"><div class="tlin"><div class="tlr"></div><div class="tlb"></div></div><i class="tlph"></i></div><div class="tlf"><button type="button" class="tlu">↩️ မူလ</button><button type="button" class="tlok">✅ ပြီးပြီ</button></div>`;
-  document.body.appendChild(p); document.body.classList.add("tlon");
-  const w = p.querySelector(".tlw"), inn = p.querySelector(".tlin"), rul = p.querySelector(".tlr"), lane = p.querySelector(".tlb"), tt = p.querySelector(".tlt"), tx = p.querySelector(".tltx"), pl = p.querySelector(".tlpl");
+// v81: inline CapCut-style timeline under the video – drag to move, edges to trim, scroll to seek, tap to edit text
+const TL = { PX: 60, sel: -1, raf: 0, prog: false, bak: null, el: null };
+function tlMount() {
+  if (TL.el) return TL.el; const v = $("preview"), wrap = document.querySelector(".pwrap"); if (!v || !wrap) return null;
+  const p = document.createElement("div"); p.id = "tlP"; p.className = "hidden";
+  p.innerHTML = `<div class="tlh"><button type="button" class="tlpl">▶</button><span class="tlt">0.0s</span><span class="tlhint">အကွက်ကိုဆွဲ = ရွှေ့ · အစွန်းဆွဲ = ချဲ့/ချုံ့</span><button type="button" class="tlz" data-z="-">−</button><button type="button" class="tlz" data-z="+">+</button></div><div class="tlw"><div class="tlin"><div class="tlr"></div><div class="tlb"></div></div><i class="tlph"></i></div><div class="tlf"><button type="button" class="tlu" title="မူလအချိန်">↩️</button><input class="tled" placeholder="အကွက်ကိုနှိပ်ပြီး စာပြင်ပါ"></div>`;
+  wrap.after(p); TL.el = p;
+  const w = p.querySelector(".tlw"), lane = p.querySelector(".tlb"), tt = p.querySelector(".tlt"), pl = p.querySelector(".tlpl"), ed = p.querySelector(".tled");
+  const D = () => duration || v.duration || (segs.length ? segs[segs.length - 1].end + 2 : 10);
   const pad = () => w.clientWidth / 2;
-  const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-  function layout() {
-    const P = pad(); inn.style.width = D * PX + 2 * P + "px"; inn.style.paddingLeft = P + "px";
-    const step = PX >= 60 ? 1 : PX >= 25 ? 2 : 5; let h = "";
-    for (let t = 0; t <= D; t += step) h += `<span style="left:${P + t * PX}px">${t % (step * 2) ? "·" : fmt(t)}</span>`;
-    rul.innerHTML = h; lane.innerHTML = "";
-    segs.forEach((s, i) => { const b = document.createElement("div"); b.className = "tlk" + (i === sel ? " sel" : ""); b.dataset.i = i;
-      b.innerHTML = `<em class="hl"></em><span></span><em class="hr"></em>`; b.querySelector("span").textContent = s.tr || s.orig || ""; lane.appendChild(b); place(b, s); });
-  }
-  function place(b, s) { b.style.left = pad() + s.start * PX + "px"; b.style.width = Math.max(14, (s.end - s.start) * PX) + "px"; }
-  function seekTo(t) { prog = true; w.scrollLeft = t * PX; requestAnimationFrame(() => (prog = false)); }
-  function info() { const t = v.currentTime; tt.textContent = t.toFixed(1) + "s"; const s = segs.find((x) => t >= x.start && t < x.end); tx.textContent = s ? s.tr || s.orig || "" : ""; }
-  w.addEventListener("scroll", () => { if (prog || !v.paused) return; v.currentTime = Math.min(D, Math.max(0, w.scrollLeft / PX)); info(); }, { passive: true });
+  TL.seek = (t) => { TL.prog = true; w.scrollLeft = t * TL.PX; requestAnimationFrame(() => (TL.prog = false)); };
+  const cur = () => { const t = v.currentTime; tt.textContent = t.toFixed(1) + "s"; const i = segs.findIndex((x) => t >= x.start && t < x.end);
+    lane.querySelectorAll(".tlk").forEach((k) => k.classList.toggle("now", +k.dataset.i === i)); };
+  const pick = (i) => { TL.sel = i; lane.querySelectorAll(".tlk").forEach((k) => k.classList.toggle("sel", +k.dataset.i === i)); ed.value = segs[i] ? segs[i].tr || segs[i].orig || "" : ""; ed.disabled = !segs[i]; };
+  TL.place = (b, s) => { b.style.left = pad() + s.start * TL.PX + "px"; b.style.width = Math.max(14, (s.end - s.start) * TL.PX) + "px"; };
+  TL.layout = () => {
+    const P = pad(), d = D(), inn = p.querySelector(".tlin"); inn.style.width = d * TL.PX + 2 * P + "px";
+    const step = TL.PX >= 60 ? 1 : TL.PX >= 25 ? 2 : 5, f = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`; let h = "";
+    for (let t = 0; t <= d; t += step) h += `<span style="left:${P + t * TL.PX}px">${t % (step * 2) ? "·" : f(t)}</span>`;
+    p.querySelector(".tlr").innerHTML = h; lane.innerHTML = "";
+    segs.forEach((s, i) => { const b = document.createElement("div"); b.className = "tlk"; b.dataset.i = i; b.innerHTML = `<em class="hl"></em><span></span><em class="hr"></em>`;
+      b.querySelector("span").textContent = s.tr || s.orig || ""; lane.appendChild(b); TL.place(b, s); });
+    pick(TL.sel < segs.length ? TL.sel : -1); cur();
+  };
+  w.addEventListener("scroll", () => { if (TL.prog || !v.paused) return; v.currentTime = Math.min(D(), Math.max(0, w.scrollLeft / TL.PX)); cur(); }, { passive: true });
   w.addEventListener("pointerdown", (e) => { if (!e.target.closest(".tlk") && !v.paused) v.pause(); });
-  const tick = () => { if (!v.paused) { seekTo(v.currentTime); info(); raf = requestAnimationFrame(tick); } };
-  pl.onclick = () => { if (v.paused) { v.play().catch(() => {}); } else v.pause(); };
-  const onPlay = () => { pl.textContent = "⏸"; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }, onPause = () => { pl.textContent = "▶"; cancelAnimationFrame(raf); info(); };
-  v.addEventListener("play", onPlay); v.addEventListener("pause", onPause);
-  p.querySelectorAll(".tlz").forEach((z) => (z.onclick = () => { const t = v.currentTime; PX = Math.min(240, Math.max(12, z.dataset.z === "+" ? PX * 1.5 : PX / 1.5)); layout(); seekTo(t); }));
-  let drag = null;
+  const tick = () => { if (!v.paused) { TL.seek(v.currentTime); cur(); TL.raf = requestAnimationFrame(tick); } };
+  pl.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+  v.addEventListener("play", () => { pl.textContent = "⏸"; cancelAnimationFrame(TL.raf); if (!p.classList.contains("hidden")) TL.raf = requestAnimationFrame(tick); });
+  v.addEventListener("pause", () => { pl.textContent = "▶"; cancelAnimationFrame(TL.raf); cur(); });
+  v.addEventListener("seeked", () => { if (v.paused && !TL.drag) { TL.seek(v.currentTime); cur(); } });
+  p.querySelectorAll(".tlz").forEach((z) => (z.onclick = () => { const t = v.currentTime; TL.PX = Math.min(240, Math.max(10, z.dataset.z === "+" ? TL.PX * 1.5 : TL.PX / 1.5)); TL.layout(); TL.seek(t); }));
+  ed.addEventListener("input", () => { const s = segs[TL.sel]; if (!s) return; s.tr = ed.value; delete s.audio; const k = lane.querySelector(`.tlk[data-i="${TL.sel}"] span`); if (k) k.textContent = ed.value; window.paintSub?.(); });
+  ed.addEventListener("change", () => { saveSegs(); renderSegs(); });
   lane.addEventListener("pointerdown", (e) => {
-    const b = e.target.closest(".tlk"); if (!b) return; e.preventDefault(); v.pause();
-    const i = +b.dataset.i, s = segs[i]; sel = i; lane.querySelectorAll(".tlk").forEach((k) => k.classList.toggle("sel", k === b)); tx.textContent = s.tr || s.orig || "";
-    drag = { b, i, x: e.clientX, s0: s.start, e0: s.end, m: e.target.classList.contains("hl") ? "l" : e.target.classList.contains("hr") ? "r" : "m", mv: false };
-    b.setPointerCapture(e.pointerId);
+    const b = e.target.closest(".tlk"); if (!b) return; e.preventDefault(); v.pause(); const i = +b.dataset.i, s = segs[i]; pick(i);
+    if (!TL.bak) TL.bak = segs.map((x) => [x.start, x.end]);
+    TL.drag = { b, i, x: e.clientX, s0: s.start, e0: s.end, m: e.target.classList.contains("hl") ? "l" : e.target.classList.contains("hr") ? "r" : "m", mv: false };
+    b.setPointerCapture?.(e.pointerId);
   });
   lane.addEventListener("pointermove", (e) => {
-    if (!drag) return; const d = (e.clientX - drag.x) / PX; if (Math.abs(e.clientX - drag.x) > 3) drag.mv = true; if (!drag.mv) return;
-    const s = segs[drag.i], lo = segs[drag.i - 1]?.end ?? 0, hi = segs[drag.i + 1]?.start ?? D, len = drag.e0 - drag.s0, MIN = 0.3;
-    if (drag.m === "m") { let st = Math.min(Math.max(lo, drag.s0 + d), hi - len); s.start = +Math.max(lo, st).toFixed(2); s.end = +Math.min(hi, s.start + len).toFixed(2); }
-    else if (drag.m === "l") s.start = +Math.min(Math.max(lo, drag.s0 + d), s.end - MIN).toFixed(2);
-    else s.end = +Math.max(Math.min(hi, drag.e0 + d), s.start + MIN).toFixed(2);
-    place(drag.b, s); v.currentTime = drag.m === "r" ? s.end : s.start; tt.textContent = v.currentTime.toFixed(1) + "s"; window.paintSub?.();
+    const g = TL.drag; if (!g) return; if (Math.abs(e.clientX - g.x) > 3) g.mv = true; if (!g.mv) return;
+    const d = (e.clientX - g.x) / TL.PX, s = segs[g.i], lo = segs[g.i - 1]?.end ?? 0, hi = segs[g.i + 1]?.start ?? D(), len = g.e0 - g.s0, MIN = 0.3;
+    if (g.m === "m") { s.start = +Math.max(lo, Math.min(g.s0 + d, hi - len)).toFixed(2); s.end = +Math.min(hi, s.start + len).toFixed(2); }
+    else if (g.m === "l") s.start = +Math.min(Math.max(lo, g.s0 + d), s.end - MIN).toFixed(2);
+    else s.end = +Math.max(Math.min(hi, g.e0 + d), s.start + MIN).toFixed(2);
+    TL.place(g.b, s); v.currentTime = g.m === "r" ? Math.max(s.start, s.end - 0.05) : s.start; tt.textContent = v.currentTime.toFixed(1) + "s"; window.paintSub?.();
   });
-  const up = () => { if (!drag) return; const s = segs[drag.i]; if (!drag.mv) { seekTo(s.start); v.currentTime = s.start; v.play().catch(() => {}); } drag = null; };
+  const up = () => { const g = TL.drag; if (!g) return; TL.drag = null; const s = segs[g.i];
+    if (g.mv) { delete s.audio; saveSegs(); renderSegs(); } else { v.currentTime = s.start; TL.seek(s.start); v.play().catch(() => {}); } };
   lane.addEventListener("pointerup", up); lane.addEventListener("pointercancel", up);
-  const close = () => { v.pause(); cancelAnimationFrame(raf); v.removeEventListener("play", onPlay); v.removeEventListener("pause", onPause); p.remove(); document.body.classList.remove("tlon"); renderSegs(); saveSegs(); window.paintSub?.(); };
-  p.querySelector(".tlok").onclick = () => { close(); toast("🎞️ အချိန် ညှိပြီး သိမ်းထားပြီ", "ok"); };
-  p.querySelector(".tlu").onclick = () => { JSON.parse(bak).forEach(([a, b], i) => { if (segs[i]) { segs[i].start = a; segs[i].end = b; } }); layout(); seekTo(v.currentTime); window.paintSub?.(); };
-  window.scrollTo({ top: 0, behavior: "smooth" }); v.pause(); layout(); seekTo(v.currentTime || 0); info();
+  p.querySelector(".tlu").onclick = async () => { if (!TL.bak) return toast("ပြောင်းထားတာ မရှိသေးဘူး", "ok"); if (!(await uiModal({ icon: "↩️", text: "အချိန်တွေကို မူလအတိုင်း ပြန်ထားမလား?", ok: "ပြန်ထားမယ်", cancel: "မလုပ်ဘူး" }))) return;
+    TL.bak.forEach(([a, b], i) => { if (segs[i]) { segs[i].start = a; segs[i].end = b; } }); TL.bak = null; saveSegs(); renderSegs(); window.paintSub?.(); };
+  return p;
 }
+function tlSync() {
+  const v = $("preview"), p = tlMount(); if (!p) return;
+  const on = !!(segs.length && v && v.src); p.classList.toggle("hidden", !on); if (!on) { TL.bak = null; TL.sel = -1; return; }
+  if (!TL.drag) { TL.layout(); TL.seek(v.currentTime || 0); }
+}
+const tlEdit = () => { tlSync(); TL.el?.scrollIntoView({ behavior: "smooth", block: "center" }); };
 function shiftFrom(i, d) {
   for (let j = i; j < segs.length; j++) { const s = segs[j]; s.start = Math.max(0, +(s.start + d).toFixed(2)); s.end = Math.max(s.start + 0.3, +(s.end + d).toFixed(2)); }
   renderSegs(); saveSegs();
@@ -566,18 +576,38 @@ function lyrBtn() {
   b.textContent = n ? `📝 စာ ${n} ကြောင်း ထည့်ထားပြီး – ပြင်မယ်` : "📝 စာတန်းထိုးမယ့် စာ ထည့်မယ်"; b.classList.toggle("on", !!n);
 }
 setTimeout(() => { const b = $("btnLyr0"); if (b) b.onclick = () => { if (!file) return toast("🎬 Video အရင်ရွေးပါ", "err"); lyrFix(); }; lyrBtn(); }, 0);
+const lyrAI = () => { try { return localStorage.getItem("ry_lyrAI:" + vidKey()) !== "0"; } catch (e) { return true; } };
+// v82: put the user's exact words onto timed segments – boundaries follow the AI's split, words never change
+function lyrSnap(arr, text) {
+  const W = String(text).replace(/\[[^\]]*\]/g, " ").split(/\s+/).filter((x) => x && !/^\(.*\)$/.test(x)); if (!W.length || !arr.length) return arr;
+  const z = (s) => String(s || "").replace(/\s+/g, "").length, cw = [0]; W.forEach((w) => cw.push(cw[cw.length - 1] + w.length));
+  const lens = arr.map((s) => Math.max(1, z(s.tr || s.orig))), tot = lens.reduce((x, y) => x + y, 0), TW = cw[W.length];
+  let acc = 0, prev = 0; const out = [];
+  arr.forEach((s, i) => {
+    acc += lens[i]; let k;
+    if (i === arr.length - 1) k = W.length;
+    else { const tg = (acc / tot) * TW; k = prev + 1; for (let j = prev + 1; j <= W.length; j++) if (Math.abs(cw[j] - tg) < Math.abs(cw[k] - tg)) k = j; const mx = W.length - (arr.length - 1 - i); if (mx > prev) k = Math.min(k, mx); }
+    if (k <= prev) { if (out.length) out[out.length - 1].end = s.end; return; }
+    const t = W.slice(prev, k).join(" "); out.push({ ...s, orig: t, tr: t }); delete out[out.length - 1].audio; prev = k;
+  });
+  return out;
+}
 async function lyrFix() {
-  const p = uiModal({ icon: "📝", text: "သီချင်းစာ အမှန်ကို တစ်ကြောင်းချင်း (Enter ခြားပြီး) ထည့်ပါ။ စာကြောင်းတွေမှာ အစဉ်လိုက် အစားထိုးမယ်၊ အချိန်မပျက်ဘူး။", ok: "ထည့်မယ်", cancel: "မလုပ်တော့ဘူး" });
+  const p = uiModal({ icon: "📝", text: "သီချင်းစာ အမှန်ကို ကူးထည့်ပါ။", ok: "ထည့်မယ်", cancel: "မလုပ်တော့ဘူး" });
   const m = [...document.querySelectorAll(".mshade .modal")].pop();
   const ta = document.createElement("textarea"); ta.className = "lyrTa"; ta.rows = 9;
   ta.value = lyrGet() || segs.map((s) => (s.tr || s.orig || "").trim()).join("\n");
   m.insertBefore(ta, m.querySelector(".mbtns"));
+  const ck = document.createElement("label"); ck.className = "lyrCk"; ck.innerHTML = `<input type="checkbox"> ✂️ စာကြောင်းကို AI က သီချင်းဆိုတဲ့အတိုင်း ခွဲပေး (စာလုံး မပြောင်းဘူး)`;
+  const cb = ck.querySelector("input"); cb.checked = lyrAI(); m.insertBefore(ck, m.querySelector(".mbtns"));
   if (!(await p)) return;
+  try { localStorage.setItem("ry_lyrAI:" + vidKey(), cb.checked ? "1" : "0"); } catch (e) {}
   const L = ta.value.split(/\r?\n/).map((x) => x.replace(/\[[^\]]*\]/g, "").trim()).filter((x) => x && !/^\(.*\)$/.test(x));
   if (!L.length) return;
   try { if (vidKey()) localStorage.setItem(lyrKey(), L.join("\n")); } catch (e) {} lyrBtn();
   if (!segs.length) { toast("📝 သိမ်းပြီး – 🚀 နှိပ်ရင် ဒီစာအတိုင်း သုံးမယ်", "ok"); return; }
-  if (L.length === segs.length) {
+  if (cb.checked) { segs = lyrSnap(segs, L.join("\n")); toast(`✅ သင့်စာအတိုင်း ${segs.length} ကြောင်း ထည့်ပြီး – timeline မှာ ညှိပါ`, "ok"); }
+  else if (L.length === segs.length) {
     segs.forEach((s, i) => { s.orig = L[i]; s.tr = L[i]; delete s.audio; });
     toast(`✅ ${L.length} ကြောင်း အစားထိုးပြီး`, "ok");
   } else {
@@ -591,12 +621,12 @@ async function lyrFix() {
 function renderSegs() {
   const box = $("segs"); box.innerHTML = "";
   if (!$("segFit")) { const t = document.createElement("div"); t.id = "segFit"; t.className = "segtools";
-    t.innerHTML = `<button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnTL">🎞️ Timeline နဲ့ ညှိ</button><button type="button" id="btnTap">👆 နှိပ်ပြီး ညှိ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><button type="button" id="btnLyr">📝 စာအမှန် ထည့်</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
+    t.innerHTML = `<button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><button type="button" id="btnLyr">📝 စာအမှန် ထည့်</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
     box.parentNode.insertBefore(t, box); t.querySelector("#btnFit").onclick = () => { if (fitDur(false)) { renderSegs(); saveSegs(); } };
-    t.querySelector("#btnTap").onclick = tapSync; t.querySelector("#btnTL").onclick = tlEdit; t.querySelector("#btnLyr").onclick = lyrFix;
+     t.querySelector("#btnLyr").onclick = lyrFix;
     t.querySelector("#btnOrig").onclick = () => { let n = 0; segs.forEach((s) => { if (s.orig && s.orig.trim()) { s.tr = s.orig.trim(); n++; } }); renderSegs(); saveSegs(); toast(n ? `${n} ကြောင်း မူရင်းစာနဲ့ အစားထိုးပြီး` : "မူရင်းစာ မရှိဘူး", "ok"); };
     t.querySelector("#btnSplit").onclick = () => { const n = segs.length; segs = splitPhr(segs); renderSegs(); saveSegs(); toast(segs.length > n ? `${n} → ${segs.length} ကြောင်း ခွဲပြီး` : "ခွဲစရာ မရှိတော့ဘူး", "ok"); }; }
-  $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length;
+  $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length; tlSync();
   segs.forEach((s, i) => {
     const d = document.createElement("div"); d.className = "seg";
     d.innerHTML = `<div class="top">#${i + 1}
