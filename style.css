@@ -529,3 +529,19 @@ body.dark #fTiles .ft{background:linear-gradient(160deg,#ffffff26,#ffffff0a 55%,
 #btnLyr0{display:block;width:100%;margin:0 0 4px;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--blue);background:var(--soft);color:var(--blue);font-weight:700;font-size:14px}
 #btnLyr0.on{border-style:solid;background:var(--pick)}
 .lyr0n{margin:0 0 10px;text-align:center;font-size:12px}
+/* v78 glass everywhere */
+body{background:var(--bg)!important;isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(42% 30% at 8% 18%,#7aa8ff99,transparent 70%),radial-gradient(40% 28% at 95% 10%,#ff9ec990,transparent 70%),radial-gradient(45% 32% at 92% 52%,#b48cff90,transparent 70%),radial-gradient(45% 32% at 6% 68%,#6fe0d090,transparent 70%),radial-gradient(42% 30% at 95% 92%,#ffb36b90,transparent 70%),radial-gradient(36% 26% at 25% 98%,#ff8a9a80,transparent 70%)}
+.homeP::before{display:none}
+body.dark::before{opacity:.4}
+.card,.modal,.prows,.pstat>div,.pbtns a,.pbtns button,.bnav,.tgbar,#fpill,.hh,.segtools button,details#segBox,.apbox,.aprow button{background:linear-gradient(160deg,#ffffffb8,#ffffff80 60%,#ffffffa0)!important;-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1.5px solid #ffffffee!important;box-shadow:0 8px 24px -10px #6c7aa866,inset 0 1px 0 #fff!important}
+.pstat{background:transparent!important;box-shadow:none!important;gap:8px;padding:0!important}
+.pstat>div{border-radius:18px;padding:10px 0;border-left:1.5px solid #ffffffee!important}
+.prows>*{background:transparent!important}
+.card .card,.card .prows{box-shadow:none!important}
+.tgbar{border-width:0 0 1.5px!important;border-radius:0!important}
+.chips .chip:not(.on):not(.sel):not(.active){background:#ffffff99!important;border:1px solid #ffffffee!important}
+input,select,textarea{background:#ffffffb0!important;border:1px solid #ffffffee!important}
+body.dark .card,body.dark .modal,body.dark .prows,body.dark .pstat>div,body.dark .pbtns a,body.dark .pbtns button,body.dark .bnav,body.dark .tgbar,body.dark #fpill,body.dark .hh,body.dark .segtools button,body.dark details#segBox,body.dark .apbox,body.dark .aprow button{background:linear-gradient(160deg,#ffffff24,#ffffff0d 60%,#ffffff18)!important;border-color:#ffffff3a!important;box-shadow:0 8px 24px -10px #0008,inset 0 1px 0 #ffffff22!important}
+body.dark .chips .chip:not(.on):not(.sel):not(.active),body.dark input,body.dark select,body.dark textarea{background:#ffffff14!important;border-color:#ffffff30!important}
+.hh.hjob{border-color:#f5a524!important}
