@@ -254,7 +254,7 @@ $("file").onchange = () => {
   };
   // v73: copy into memory right away so Android doesn't lose read permission later
   if (file.size < 400e6) { const f0 = file; f0.arrayBuffer().then((b) => { if (file === f0) file = new File([b], f0.name, { type: f0.type, lastModified: f0.lastModified }); }).catch(() => {}); }
-  segs = []; renderSegs();
+  segs = []; renderSegs(); lyrBtn();
   idb.get(vidKey() + ":segs").then((old) => { if (old && old.length && !segs.length) { segs = old; renderSegs(); log(`♻️ ဒီ video ရဲ့ စာကြောင်း ${old.length} ကြောင်းနဲ့ ရပြီးသားအသံတွေ ပြန်ရပြီ – 🚀 နှိပ်ရင် ကျန်တာပဲ ဆက်လုပ်မယ်`); } });
 };
 
@@ -509,6 +509,11 @@ function shiftFrom(i, d) {
 // v74: paste correct lyrics → put them on the timed lines (and tell Gemini next time)
 const lyrKey = () => "ry_lyr:" + vidKey();
 function lyrGet() { try { return vidKey() ? localStorage.getItem(lyrKey()) || "" : ""; } catch (e) { return ""; } }
+function lyrBtn() {
+  const b = $("btnLyr0"); if (!b) return; const n = lyrGet().split("\n").filter(Boolean).length;
+  b.textContent = n ? `📝 စာ ${n} ကြောင်း ထည့်ထားပြီး – ပြင်မယ်` : "📝 စာတန်းထိုးမယ့် စာ ထည့်မယ်"; b.classList.toggle("on", !!n);
+}
+setTimeout(() => { const b = $("btnLyr0"); if (b) b.onclick = () => { if (!file) return toast("🎬 Video အရင်ရွေးပါ", "err"); lyrFix(); }; lyrBtn(); }, 0);
 async function lyrFix() {
   const p = uiModal({ icon: "📝", text: "သီချင်းစာ အမှန်ကို တစ်ကြောင်းချင်း (Enter ခြားပြီး) ထည့်ပါ။ စာကြောင်းတွေမှာ အစဉ်လိုက် အစားထိုးမယ်၊ အချိန်မပျက်ဘူး။", ok: "ထည့်မယ်", cancel: "မလုပ်တော့ဘူး" });
   const m = [...document.querySelectorAll(".mshade .modal")].pop();
@@ -518,7 +523,7 @@ async function lyrFix() {
   if (!(await p)) return;
   const L = ta.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   if (!L.length) return;
-  try { if (vidKey()) localStorage.setItem(lyrKey(), L.join("\n")); } catch (e) {}
+  try { if (vidKey()) localStorage.setItem(lyrKey(), L.join("\n")); } catch (e) {} lyrBtn();
   if (!segs.length) { toast("📝 သိမ်းပြီး – 🚀 နှိပ်ရင် ဒီစာအတိုင်း သုံးမယ်", "ok"); return; }
   if (L.length === segs.length) {
     segs.forEach((s, i) => { s.orig = L[i]; s.tr = L[i]; delete s.audio; });

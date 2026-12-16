@@ -525,3 +525,7 @@ body.dark #fTiles .ft{background:linear-gradient(160deg,#ffffff26,#ffffff0a 55%,
 .stopb{display:block;width:auto!important;margin:8px auto!important;padding:6px 18px!important;font-size:13px!important;border-radius:999px!important;background:#e5484d!important;color:#fff!important;border:0!important;font-weight:700}
 #fpill .pstop{margin-left:6px;padding:3px 9px!important;font-size:12px!important;border-radius:999px!important;background:#e5484d!important;color:#fff!important;border:0!important;width:auto!important}
 .stopb.hidden,#fpill .pstop.hidden{display:none!important}
+/* v76 lyrics entry before start */
+#btnLyr0{display:block;width:100%;margin:0 0 4px;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--blue);background:var(--soft);color:var(--blue);font-weight:700;font-size:14px}
+#btnLyr0.on{border-style:solid;background:var(--pick)}
+.lyr0n{margin:0 0 10px;text-align:center;font-size:12px}
