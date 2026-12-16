@@ -570,3 +570,18 @@ body.tlon{padding-bottom:230px!important}
 .tlf button{flex:1;margin:0!important;padding:8px!important;border-radius:12px!important;font-size:14px!important;border:0!important}
 .tlu{background:#ffffff1f!important;color:#fff!important}
 .tlok{background:#f2a313!important;color:#1d1300!important;font-weight:700}
+/* v80 clearer glass buttons */
+.card.prof{background:linear-gradient(160deg,#ffffff70,#ffffff38 60%,#ffffff55)!important}
+.pbtns a,.pbtns button,.pstat>div,.prows,.kpill,.bnav a.on,.segtools button,#btnLyr0,.stopb{position:relative;overflow:hidden;background:linear-gradient(155deg,#ffffffd9 0%,#ffffff8c 45%,#ffffff59 100%)!important;-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);border:1.5px solid #fff!important;box-shadow:0 10px 26px -12px #5a68a080,0 2px 6px -2px #5a68a033,inset 0 1.5px 0 #fff,inset 0 -8px 16px -10px #ffffffcc!important}
+.pbtns a::before,.pbtns button::before,.pstat>div::before,.kpill::before,.bnav a.on::before{content:"";position:absolute;left:6%;right:6%;top:2px;height:42%;border-radius:inherit;background:linear-gradient(180deg,#ffffffcc,#ffffff00);pointer-events:none}
+.pbtns a>*,.pbtns button>*,.pstat>div>*{position:relative}
+.pbtns a:active,.pbtns button:active,.prows a:active{transform:scale(.97)}
+.prows a+a{border-top:1px solid #ffffff99!important}
+.prows i{background:linear-gradient(155deg,#ffffffe6,#ffffff80)!important;border:1px solid #fff;box-shadow:0 4px 10px -5px #5a68a066,inset 0 1px 0 #fff!important}
+.kpill{color:var(--ink)!important}
+.bnav a.on{color:var(--blue)!important;border-radius:999px}
+#btnLyr0{color:var(--blue)!important;border-style:solid!important}
+.stopb{background:linear-gradient(155deg,#ff7a7ed9,#e5484dcc)!important;color:#fff!important;border-color:#ffffffaa!important}
+body.dark .card.prof{background:linear-gradient(160deg,#ffffff1a,#ffffff08)!important}
+body.dark .pbtns a,body.dark .pbtns button,body.dark .pstat>div,body.dark .prows,body.dark .kpill,body.dark .bnav a.on,body.dark .segtools button,body.dark #btnLyr0,body.dark .prows i{background:linear-gradient(155deg,#ffffff30,#ffffff10 50%,#ffffff1a)!important;border-color:#ffffff40!important;box-shadow:0 10px 26px -12px #000a,inset 0 1px 0 #ffffff40!important}
+body.dark .pbtns a::before,body.dark .pbtns button::before,body.dark .pstat>div::before,body.dark .kpill::before,body.dark .bnav a.on::before{background:linear-gradient(180deg,#ffffff2a,#ffffff00)}
