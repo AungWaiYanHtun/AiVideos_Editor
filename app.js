@@ -536,17 +536,17 @@ function tlMount() {
   let tmr = 0;
   const step = (a, d) => {
     const i = TL.sel, s = segs[i]; if (!s) return; if (!TL.bak) TL.bak = segs.map((x) => [x.start, x.end]);
-    const MIN = 0.3, pv = segs[i - 1], nx = segs[i + 1], r = (x) => +x.toFixed(2), end = D();
+    const MIN = 0.3, GAP = 0.03, pv = segs[i - 1], nx = segs[i + 1], r = (x) => +x.toFixed(2), end = D();
     const pushN = () => { if (nx && s.end > nx.start) { nx.start = s.end; if (nx.end - nx.start < MIN) nx.end = r(Math.min(end, nx.start + MIN)); delete nx.audio; } };
     const pushP = () => { if (pv && s.start < pv.end) { pv.end = s.start; if (pv.end - pv.start < MIN) pv.start = r(Math.max(0, pv.end - MIN)); delete pv.audio; } };
-    if (a === "s") { s.start = r(Math.max(0, Math.min(end - MIN, s.start + d))); if (s.end - s.start < MIN) { s.end = r(s.start + MIN); pushN(); } pushP(); }
-    else { s.end = r(Math.max(MIN, Math.min(end, s.end + d))); if (s.end - s.start < MIN) { s.start = r(s.end - MIN); pushP(); } pushN(); }
+    if (a === "s") { s.start = r(Math.max(0, Math.min(s.end - GAP, s.start + d))); pushP(); }
+    else { s.end = r(Math.max(s.start + GAP, Math.min(end, s.end + d))); pushN(); }
     delete s.audio; saveSegs(); pick(i); TL.cur = -2; v.pause(); v.currentTime = a === "s" ? s.start : Math.max(s.start, s.end - 0.05); TL.cap();
     clearTimeout(tmr); tmr = setTimeout(() => playLine(i), 800); };
   ctl.querySelectorAll("button[data-a]").forEach((btn) => {
     let rep = 0, hold = 0; const stop = () => { clearTimeout(hold); clearInterval(rep); };
-    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); stop(); step(btn.dataset.a, +btn.dataset.d);
-      hold = setTimeout(() => (rep = setInterval(() => step(btn.dataset.a, +btn.dataset.d), 120)), 450); });
+    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); stop(); const a = btn.dataset.a, d = +btn.dataset.d; step(a, d);
+      hold = setTimeout(() => (rep = setInterval(() => step(a, d), 80)), 300); });
     ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, stop));
     btn.addEventListener("contextmenu", (e) => e.preventDefault());
   });
