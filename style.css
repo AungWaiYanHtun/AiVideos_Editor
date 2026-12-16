@@ -601,3 +601,6 @@ body.dark .pbtns a::before,body.dark .pbtns button::before,body.dark .pstat>div:
 .acct{display:flex;gap:6px}.acct button{flex:1;margin:0!important;padding:7px!important;font-size:13px!important;background:var(--soft)!important;color:var(--ink)!important;box-shadow:none!important}
 .acct button.on{background:var(--blue)!important;color:#fff!important}
 .atg{display:flex;justify-content:center;min-height:0}
+
+.tlmk{display:block;width:100%;margin-top:10px;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:16px;font-weight:700;touch-action:manipulation;box-shadow:0 4px 14px #ef444455}
+.tlmk:active{transform:scale(.98)}
