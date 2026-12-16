@@ -609,3 +609,6 @@ body.dark .pbtns a::before,body.dark .pbtns button::before,body.dark .pstat>div:
 .card .vhead>h2{margin:0!important;padding:0 52px!important;text-align:center;background:none!important;border:0!important;box-shadow:none!important;width:100%}
 .vback{position:absolute;left:0;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid #ffffff30;background:#ffffffe6;color:#111;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 8px #0004;touch-action:manipulation;cursor:pointer}
 .vback:active{transform:translateY(-50%) scale(.92)}
+/* v90: accent color also colors Home tile text */
+html body .ft b{color:var(--blue)!important}
+html body .ft small{color:color-mix(in srgb,var(--blue) 55%,var(--ink))!important}
