@@ -521,7 +521,7 @@ async function lyrFix() {
   ta.value = lyrGet() || segs.map((s) => (s.tr || s.orig || "").trim()).join("\n");
   m.insertBefore(ta, m.querySelector(".mbtns"));
   if (!(await p)) return;
-  const L = ta.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  const L = ta.value.split(/\r?\n/).map((x) => x.replace(/\[[^\]]*\]/g, "").trim()).filter((x) => x && !/^\(.*\)$/.test(x));
   if (!L.length) return;
   try { if (vidKey()) localStorage.setItem(lyrKey(), L.join("\n")); } catch (e) {} lyrBtn();
   if (!segs.length) { toast("📝 သိမ်းပြီး – 🚀 နှိပ်ရင် ဒီစာအတိုင်း သုံးမယ်", "ok"); return; }
