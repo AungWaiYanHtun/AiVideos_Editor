@@ -501,3 +501,22 @@ html,body{overflow-x:hidden;max-width:100%}
 @keyframes jsp{to{transform:rotate(360deg)}}
 .hjob .jpc{font-style:normal;font-weight:700;font-size:13px;color:var(--acc,#f0a020);margin-left:auto;padding-left:6px}
 .hjob small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}
+.hjob.stale{border-color:#b9bfd0;border-style:dashed}
+.hjob.stale .jspin i{animation:none;border-color:#c9cedb}
+.hjob.stale small{white-space:normal}
+/* v72 glass home tiles with centered logos */
+.homeP{position:relative;isolation:isolate}
+.homeP::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(42% 30% at 8% 18%,#7aa8ffb0,transparent 70%),radial-gradient(40% 28% at 95% 10%,#ff9ec9a0,transparent 70%),radial-gradient(45% 32% at 92% 52%,#b48cffa0,transparent 70%),radial-gradient(45% 32% at 6% 68%,#6fe0d0a0,transparent 70%),radial-gradient(42% 30% at 95% 92%,#ffb36ba0,transparent 70%),radial-gradient(36% 26% at 25% 98%,#ff8a9a90,transparent 70%)}
+body.dark .homeP::before{opacity:.45}
+#fTiles .ft{background:linear-gradient(160deg,#ffffff70,#ffffff1f 55%,#ffffff33)!important;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1.5px solid #ffffffe6!important;box-shadow:0 6px 20px -8px #7d8bb366!important;text-align:center;padding:14px 8px 12px!important;border-radius:20px!important}
+body.dark #fTiles .ft{background:linear-gradient(160deg,#ffffff26,#ffffff0a 55%,#ffffff14)!important;border-color:#ffffff40!important}
+#fTiles .ft::before{display:none}
+#fTiles .ft em{display:none!important}
+#fTiles .ft i.lg{width:52px;height:52px;margin:0 auto;border-radius:16px;background:linear-gradient(135deg,var(--c2),var(--c));box-shadow:0 6px 14px -4px var(--c),inset 0 1px 0 #ffffff55;position:relative;overflow:hidden}
+#fTiles .ft i.lg::after{content:"";position:absolute;left:0;right:0;top:0;height:50%;background:#ffffff1f}
+#fTiles .ft i.lg svg{width:28px;height:28px;position:relative;z-index:1}
+#fTiles .ft s.bgi{position:absolute;right:-8px;bottom:-10px;width:58px;height:58px;color:var(--c);opacity:.12;pointer-events:none;text-decoration:none}
+#fTiles .ft s.bgi svg{width:100%;height:100%}
+#fTiles .ft b{margin-top:10px!important;position:relative}
+#fTiles .ft small{position:relative;color:var(--ink)!important;opacity:.7;-webkit-line-clamp:2}
+@media (max-width:480px){#fTiles .ft i.lg{width:46px;height:46px;border-radius:14px}#fTiles .ft i.lg svg{width:25px;height:25px}#fTiles .ft b{margin-top:8px!important}}
