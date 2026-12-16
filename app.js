@@ -92,7 +92,9 @@ $("origVol").oninput = () => (localStorage.setItem("dm_ov", $("origVol").value),
 
 function keys() { return $("keys").value.split(/\s+/).map((s) => s.trim()).filter(Boolean); }
 // ---------- popups ----------
+const RDHINT = "📂 ဖုန်းက video ဖိုင်ကို ဖတ်ခွင့် ပျောက်သွားတယ် – video ကို ပြန်ရွေးပြီး ထပ်လုပ်ပါ";
 function toast(m, t = "info") {
+  if (/could not be read|NotReadable/i.test(m)) m = RDHINT;
   let box = $("toasts"); if (!box) { box = document.createElement("div"); box.id = "toasts"; document.body.appendChild(box); }
   const el = document.createElement("div"); el.className = "toast " + t; el.textContent = m;
   box.appendChild(el); requestAnimationFrame(() => el.classList.add("in"));
@@ -121,15 +123,30 @@ function pill(on) {
   p.classList.toggle("in", on);
   p.onclick = () => { if (JOB && MODE !== JOB.m) { location.hash = "#" + JOB.m; setTimeout(() => $("log").scrollIntoView({ behavior: "smooth", block: "center" }), 120); } else $("log").scrollIntoView({ behavior: "smooth", block: "center" }); };
   JOB = on ? { m: ["home", "hist", "profile", "settings", "appset"].includes(MODE) ? (JOB?.m || LASTM) : MODE, t: Date.now() } : null;
+  try { if (JOB) { localStorage.setItem("ry_job", JSON.stringify(JOB)); STALE = null; } else localStorage.removeItem("ry_job"); } catch (e) {}
   jobRow();
 }
 // v69: မှတ်တမ်းထဲ လုပ်နေဆဲ video (အဝိုင်းလည်) – နှိပ်ရင် အဲ့လုပ်ဆောင်ချက်ဆီ ပြန်သွား
-var JOB = null, LASTM = "dub";
+var JOB = null, LASTM = "dub", STALE = null;
+try { STALE = JSON.parse(localStorage.getItem("ry_job") || "null"); } catch (e) {}
 const JOBN = { dub: "🎙️ အသံဘာသာပြန်", recap: "🎬 Recap", sub: "💬 စာတန်းထိုး", tts: "🗣️ အသံဖတ်", song: "🎵 AI သီချင်း", story: "✨ AI Video" };
 function jobRow() {
   ["hist", "homeHist"].forEach((id) => {
     const box = $(id); if (!box) return;
     let r = box.querySelector(".hjob");
+    if (!JOB && STALE && JOBN[STALE.m]) {
+      if (r && !r.classList.contains("stale")) r.remove(), (r = null);
+      if (!r) {
+        box.querySelector(".hempty")?.remove();
+        r = document.createElement("div"); r.className = "hh hjob stale";
+        r.innerHTML = `<span class="av jspin"><i></i></span><span class="tx"><b></b><small>Browser ပိတ်သွားလို့ ရပ်သွားတယ် – နှိပ်ပြီး video ပြန်ရွေး၊ 🚀 ပြန်နှိပ်ပါ</small></span><button type="button" class="hb rm" title="ဖျက်">✕</button>`;
+        r.querySelector("b").textContent = "⏸ " + JOBN[STALE.m] + " · မပြီးသေး";
+        r.onclick = (e) => { if (e.target.closest(".rm")) { e.stopPropagation(); STALE = null; try { localStorage.removeItem("ry_job"); } catch (x) {} document.querySelectorAll(".hjob.stale").forEach((x) => x.remove()); renderHist(); return; } location.hash = "#" + STALE.m; };
+        box.prepend(r);
+      }
+      return;
+    }
+    if (JOB && r && r.classList.contains("stale")) { r.remove(); r = null; }
     if (!JOB) { if (r) { r.remove(); if (!box.querySelector(".hh")) box.innerHTML = "<p class='hempty'>လုပ်ထားတဲ့ video မရှိသေးဘူး</p>"; } return; }
     if (!r) {
       box.querySelector(".hempty")?.remove();
@@ -145,6 +162,7 @@ function jobRow() {
   });
 }
 function log(m) {
+  if (/could not be read|NotReadable/i.test(String(m))) m = "❌ " + RDHINT;
   $("log").textContent += m + "\n"; $("log").scrollTop = 1e9;
   const s = String(m), p = $("fpill"); if (p) p.querySelector("span").textContent = s.slice(0, 40); if (JOB) jobRow();
   if (/^❌/.test(s)) toast(s.replace(/^❌\s*/, ""), "err");
@@ -224,6 +242,8 @@ $("file").onchange = () => {
     $("vinfo").textContent = `${fmt(duration)} · ${vW}x${vH} · ${(file.size / 1e6).toFixed(1)} MB`;
     if (file.size > 150e6) $("vinfo").textContent += " ⚠️ ဖိုင်ကြီးလွန်းရင် ဖုန်းမှာ မနိုင်နိုင်ပါ";
   };
+  // v73: copy into memory right away so Android doesn't lose read permission later
+  if (file.size < 400e6) { const f0 = file; f0.arrayBuffer().then((b) => { if (file === f0) file = new File([b], f0.name, { type: f0.type, lastModified: f0.lastModified }); }).catch(() => {}); }
   segs = []; renderSegs();
   idb.get(vidKey() + ":segs").then((old) => { if (old && old.length && !segs.length) { segs = old; renderSegs(); log(`♻️ ဒီ video ရဲ့ စာကြောင်း ${old.length} ကြောင်းနဲ့ ရပြီးသားအသံတွေ ပြန်ရပြီ – 🚀 နှိပ်ရင် ကျန်တာပဲ ဆက်လုပ်မယ်`); } });
 };
