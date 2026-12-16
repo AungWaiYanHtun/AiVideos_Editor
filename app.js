@@ -376,7 +376,7 @@ Segments 3-7 seconds, ONE or two short sentences each, in order, not overlapping
 LISTEN to how each line is actually said in the original audio (shouting, crying, whispering, angry, scared, laughing, calm...) and keep the same emotion and intensity in the translation (use "!" for shouting, "..." for hesitation).
 Return ONLY a JSON array. Each item: {"start": seconds (number), "end": seconds (number), "orig": original text, "tr": ${lang} translation, "g": "m" or "f" (speaker gender, guess if unsure), "emo": one of "shout","angry","cry","sad","whisper","happy","laugh","scared","normal" (as heard in the original voice), "how": very short English description of how the original line is delivered (e.g. "screaming in rage", "sobbing quietly", "teasing, playful"), "spk": speaker label "A","B","C"... (the SAME person always gets the SAME label for the whole clip; different people get different labels – identify them by their voice), "age": "child","young","adult" or "old", "voice": very short English description of that speaker's natural voice (e.g. "deep husky middle-aged man", "soft high young girl")}.
 Only make a segment where a character ACTUALLY speaks – no segment during silence, music or action. "start"/"end" must be exactly when that line is heard. If one person talks for a long time, split it at their natural pauses into separate short segments with their real times.
-Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping.${MODE === "sub" ? " If the audio is a SONG: make ONE segment for EACH sung lyric line (every line, including repeated choruses) with its exact sung start/end time – never merge two lyric lines into one segment, never skip lines. If the audio is ALREADY in ${lang}: do NOT translate or rewrite – tr must be EXACTLY the words heard (verbatim lyrics, same as orig)." : ""} Each "tr" must be speakable within its slot: short enough to say naturally within its slot (about 2.5-3 words or 6-8 syllables per second). Translate the MEANING correctly and naturally like a real professional drama dub in ${lang}; never invent dialogue that is not said.`;
+Keep segments 1-6 seconds, ONE short sentence each, in order, not overlapping.${MODE === "sub" ? " If the audio is a SONG: make ONE segment for EACH sung lyric line (every line, including repeated choruses) with its exact sung start/end time – never merge two lyric lines into one segment, never skip lines. If the audio is ALREADY in ${lang}: do NOT translate or rewrite – tr must be EXACTLY the words heard (verbatim lyrics, same as orig)." + (lyrGet() ? " The CORRECT lyrics are given below, one line per segment, in order. Use them EXACTLY (same spelling) as orig and tr – do not change a single word; your only job is to find when each line is sung.\nLYRICS:\n" + lyrGet() + "\n" : "") : ""} Each "tr" must be speakable within its slot: short enough to say naturally within its slot (about 2.5-3 words or 6-8 syllables per second). Translate the MEANING correctly and naturally like a real professional drama dub in ${lang}; never invent dialogue that is not said.`;
   const reqBody = { contents: [{ parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 65536 } };
   let arr, why = "";
   for (const m of [...new Set(["gemini-3.8-flash", "gemini-3.6-flash", $("textModel").value.trim()])]) {
@@ -546,12 +546,37 @@ async function aiAlign() {
     if (/memory|Aborted|OOM|allocate/i.test(String(e.message))) log("💡 ဖုန်း RAM မလောက်လို့ – သီချင်းကို ၃ မိနစ်လောက်ပဲ ဖြတ်ပြီး စမ်းကြည့်ပါ");
   } finally { faBusy = false; pill(false); }
 }
+// v74: paste correct lyrics → put them on the timed lines (and tell Gemini next time)
+const lyrKey = () => "ry_lyr:" + vidKey();
+function lyrGet() { try { return vidKey() ? localStorage.getItem(lyrKey()) || "" : ""; } catch (e) { return ""; } }
+async function lyrFix() {
+  const p = uiModal({ icon: "📝", text: "သီချင်းစာ အမှန်ကို တစ်ကြောင်းချင်း (Enter ခြားပြီး) ထည့်ပါ။ စာကြောင်းတွေမှာ အစဉ်လိုက် အစားထိုးမယ်၊ အချိန်မပျက်ဘူး။", ok: "ထည့်မယ်", cancel: "မလုပ်တော့ဘူး" });
+  const m = [...document.querySelectorAll(".mshade .modal")].pop();
+  const ta = document.createElement("textarea"); ta.className = "lyrTa"; ta.rows = 9;
+  ta.value = lyrGet() || segs.map((s) => (s.tr || s.orig || "").trim()).join("\n");
+  m.insertBefore(ta, m.querySelector(".mbtns"));
+  if (!(await p)) return;
+  const L = ta.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  if (!L.length) return;
+  try { if (vidKey()) localStorage.setItem(lyrKey(), L.join("\n")); } catch (e) {}
+  if (!segs.length) { toast("📝 သိမ်းပြီး – 🚀 နှိပ်ရင် ဒီစာအတိုင်း သုံးမယ်", "ok"); return; }
+  if (L.length === segs.length) {
+    segs.forEach((s, i) => { s.orig = L[i]; s.tr = L[i]; delete s.audio; });
+    toast(`✅ ${L.length} ကြောင်း အစားထိုးပြီး`, "ok");
+  } else {
+    const n0 = segs.length, a0 = segs[0].start, a1 = segs[segs.length - 1].end, g = segs[0].g || "f", tot = L.reduce((t, x) => t + x.length, 0);
+    let t = a0; segs = L.map((x) => { const d = ((a1 - a0) * x.length) / tot, s = { start: +t.toFixed(2), end: +(t + d).toFixed(2), orig: x, tr: x, g, emo: "normal" }; t += d; return s; });
+    uiAlert(`စာ ${L.length} ကြောင်း၊ အရင် ${n0} ကြောင်းနဲ့ မတူလို့ အချိန်ကို ခန့်မှန်းပြီး ခွဲထားတယ်။ 🎯 AI နဲ့ အလိုလိုညှိ (သို့) 👆 နှိပ်ပြီး ညှိ ကို ဆက်နှိပ်ပါ။`, "📝");
+  }
+  renderSegs(); saveSegs();
+}
+
 function renderSegs() {
   const box = $("segs"); box.innerHTML = "";
   if (!$("segFit")) { const t = document.createElement("div"); t.id = "segFit"; t.className = "segtools";
-    t.innerHTML = `<button type="button" id="btnAI">🎯 AI နဲ့ အလိုလိုညှိ</button><button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnTap">👆 နှိပ်ပြီး ညှိ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
+    t.innerHTML = `<button type="button" id="btnAI">🎯 AI နဲ့ အလိုလိုညှိ</button><button type="button" id="btnFit">📏 Video အရှည်နဲ့ ညှိ</button><button type="button" id="btnSplit">✂️ စာကြောင်းခွဲ</button><button type="button" id="btnTap">👆 နှိပ်ပြီး ညှိ</button><button type="button" id="btnOrig">📋 မူရင်းစာ အတိုင်း</button><button type="button" id="btnLyr">📝 စာအမှန် ထည့်</button><span class="small">▶ နားထောင် · −/+ ဒီကြောင်းကနေ နောက်ဆုံးထိ ၀.၅ စက္ကန့် ရွှေ့</span>`;
     box.parentNode.insertBefore(t, box); t.querySelector("#btnFit").onclick = () => { if (fitDur(false)) { renderSegs(); saveSegs(); } };
-    t.querySelector("#btnTap").onclick = tapSync; t.querySelector("#btnAI").onclick = aiAlign;
+    t.querySelector("#btnTap").onclick = tapSync; t.querySelector("#btnAI").onclick = aiAlign; t.querySelector("#btnLyr").onclick = lyrFix;
     t.querySelector("#btnOrig").onclick = () => { let n = 0; segs.forEach((s) => { if (s.orig && s.orig.trim()) { s.tr = s.orig.trim(); n++; } }); renderSegs(); saveSegs(); toast(n ? `${n} ကြောင်း မူရင်းစာနဲ့ အစားထိုးပြီး` : "မူရင်းစာ မရှိဘူး", "ok"); };
     t.querySelector("#btnSplit").onclick = () => { const n = segs.length; segs = splitPhr(segs); renderSegs(); saveSegs(); toast(segs.length > n ? `${n} → ${segs.length} ကြောင်း ခွဲပြီး` : "ခွဲစရာ မရှိတော့ဘူး", "ok"); }; }
   $("segBox").classList.toggle("hidden", !segs.length); $("segN").textContent = segs.length;

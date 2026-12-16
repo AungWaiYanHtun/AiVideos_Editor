@@ -520,3 +520,4 @@ body.dark #fTiles .ft{background:linear-gradient(160deg,#ffffff26,#ffffff0a 55%,
 #fTiles .ft b{margin-top:10px!important;position:relative}
 #fTiles .ft small{position:relative;color:var(--ink)!important;opacity:.7;-webkit-line-clamp:2}
 @media (max-width:480px){#fTiles .ft i.lg{width:46px;height:46px;border-radius:14px}#fTiles .ft i.lg svg{width:25px;height:25px}#fTiles .ft b{margin-top:8px!important}}
+.lyrTa{width:100%;box-sizing:border-box;margin:10px 0 4px;font-size:14px;line-height:1.6;border-radius:12px;padding:8px 10px;max-height:45vh}
