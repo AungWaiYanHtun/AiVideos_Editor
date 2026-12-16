@@ -238,6 +238,7 @@ function route() {
   scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
+if ($("vBack")) $("vBack").onclick = () => { $("preview")?.pause(); location.hash = "#home"; };
 
 // ---------- video ----------
 $("file").onchange = () => {

@@ -604,3 +604,8 @@ body.dark .pbtns a::before,body.dark .pbtns button::before,body.dark .pstat>div:
 
 .tlmk{display:block;width:100%;margin-top:10px;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:16px;font-weight:700;touch-action:manipulation;box-shadow:0 4px 14px #ef444455}
 .tlmk:active{transform:scale(.98)}
+
+.vhead{position:relative;display:flex;align-items:center;justify-content:center;min-height:46px;margin:0 0 10px}
+.card .vhead>h2{margin:0!important;padding:0 52px!important;text-align:center;background:none!important;border:0!important;box-shadow:none!important;width:100%}
+.vback{position:absolute;left:0;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid #ffffff30;background:#ffffffe6;color:#111;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 8px #0004;touch-action:manipulation;cursor:pointer}
+.vback:active{transform:translateY(-50%) scale(.92)}
