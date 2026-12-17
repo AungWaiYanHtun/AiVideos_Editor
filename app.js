@@ -925,7 +925,7 @@ async function build(withVoice) {
       vlabel = out; idx++;
     }
   }
-  if ($("small720").checked && vH > 720) { vf.push(`${vlabel}scale=-2:720[vsc]`); vlabel = "[vsc]"; }
+  if ($("small720").checked && Math.min(vW, vH) > 720) { vf.push(`${vlabel}scale=${vW > vH ? "-2:720" : "720:-2"}:flags=lanczos[vsc]`); vlabel = "[vsc]"; } // v91: short side → 720 (vertical used to become 405x720)
   if (vlabel === "[0:v]") { vf.push(`[0:v]null[vout]`); } else { vf.push(`${vlabel}null[vout]`); }
 
   // audio
@@ -976,7 +976,7 @@ async function build(withVoice) {
   args.push("-filter_complex", fc, "-map", "[vout]");
   if (alabel) args.push("-map", alabel, "-c:a", "aac", "-b:a", "128k");
   else if (audioIn) args.push("-map", "0:a", "-c:a", "copy");
-  args.push("-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", duration.toFixed(2), "out.mp4");
+  args.push("-c:v", "libx264", "-preset", "superfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", duration.toFixed(2), "out.mp4");
   log("🎬 Video ပေါင်းနေတယ် (ဖုန်းမှာ မိနစ်အနည်းငယ်ကြာနိုင်)...");
   prog(65);
   const rc = await ff.exec(args);
