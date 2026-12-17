@@ -222,6 +222,7 @@ function route() {
   MODE = (location.hash || "#home").slice(1);
   if (!TITLES.hasOwnProperty(MODE)) MODE = "home";
   if (JOBN[MODE]) LASTM = MODE;
+  try { localStorage.setItem("ry_last", MODE); } catch (e) {}
   if (!["home", "settings", "hist", "profile", "appset"].includes(MODE) && !keys().length) { location.hash = "#settings"; uiAlert("Gemini API key အရင်ထည့်ပါ", "🔑"); return; }
   document.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("pghide", !el.dataset.p.split(" ").includes(MODE))); document.documentElement.classList.add("routed");
   document.querySelectorAll("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + MODE));
@@ -1811,7 +1812,7 @@ var DRV = (() => {
   }
   async function getJson(name) { const id = await find(name); return id ? api(`${API}/${id}?alt=media`) : null; }
   // ---- settings + subtitles ----
-  const skip = /^(ry_job|ry_drv|ry_auth|ry_i18n2_|dm_ffmt)/;
+  const skip = /^(ry_job|ry_last|ry_drv|ry_auth|ry_i18n2_|dm_ffmt)/;
   function setDump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(dm_|ry_)/.test(k) && !skip.test(k)) o[k] = localStorage.getItem(k); } return o; }
   async function subsDump() { const o = {}; for (const k of await idb.keys()) if (/^v:.*:segs$/.test(String(k))) o[k] = await idb.get(k); return o; }
   async function pushMeta() { await putJson("settings.json", setDump()); await putJson("subtitles.json", await subsDump()); }
