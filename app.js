@@ -2,6 +2,8 @@ import { FFmpeg } from "./ff-index.js";
 import { fetchFile, toBlobURL } from "./fu-index.js";
 
 const $ = (id) => document.getElementById(id);
+// v98: old COOP/COEP headers stick in the browser cache (304 keeps them) → reload once with a fresh URL so the page is not isolated
+if (self.crossOriginIsolated && localStorage.getItem("dm_ffmt") !== "1" && !sessionStorage.getItem("dm_unisol")) { sessionStorage.setItem("dm_unisol", "1"); location.replace(location.pathname + "?r=" + Date.now() + location.hash); }
 const CORE = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm";
 const MALE = ["Puck", "Charon", "Fenrir", "Orus", "Enceladus", "Umbriel", "Algenib", "Rasalgethi", "Iapetus", "Alnilam", "Schedar", "Achird", "Zubenelgenubi", "Sadachbia", "Sadaltager", "Algieba"];
 const FEMALE = ["Kore", "Aoede", "Leda", "Zephyr", "Autonoe", "Callirrhoe", "Despina", "Erinome", "Laomedeia", "Achernar", "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat"];
@@ -293,7 +295,7 @@ async function ffBlob(pkg, name, mime) {
 
 async function getFF() {
   if (ffmpeg) return ffmpeg;
-  log("⏳ Video engine ဖွင့်နေတယ် v97 (ပထမဆုံးအကြိမ် ~30MB download၊ နောက်တစ်ခါ မလိုတော့)...");
+  log("⏳ Video engine ဖွင့်နေတယ် v98 (ပထမဆုံးအကြိမ် ~30MB download၊ နောက်တစ်ခါ မလိုတော့)...");
   const mk = () => { const f = new FFmpeg(); f.on("progress", ({ progress }) => { if (progress > 0 && progress <= 1) prog(progress * 100); }); return f; };
   const mt = self.crossOriginIsolated && localStorage.getItem("dm_ffmt") === "1"; // v96: multi-thread hangs on some phones → off unless turned on
   caches.delete("recapyoon-ffcore").catch(() => {});
