@@ -1842,7 +1842,11 @@ var DRV = (() => {
     do { const l = await api(`${API}?q=${q}&fields=nextPageToken,files(id,name,size,createdTime,appProperties)&pageSize=200${pt ? "&pageToken=" + pt : ""}`); out = out.concat(l.files); pt = l.nextPageToken; } while (pt);
     return out;
   }
-  async function del(id) { try { await api(`${API}/${id}`, { method: "DELETE" }); remote = remote.filter((f) => f.id !== id); } catch (e) { log("⚠️ Drive ဖျက်မရ: " + (e.message || e)); } }
+  async function del(id) {
+    try { await api(`${API}/${id}`, { method: "DELETE" }); }
+    catch (e) { if (!/Drive 404/.test(e.message || "")) { log("⚠️ Drive ဖျက်မရ: " + (e.message || e)); return; } } // 404 = already gone from Drive, treat as deleted
+    remote = remote.filter((f) => f.id !== id);
+  }
   async function fetchBlob(f) { log("☁️ Drive ကနေ ယူနေတယ်…"); const r = await api(`${API}/${f.id}?alt=media`, {}, true); return new Blob([await r.blob()], { type: "video/mp4" }); }
   function renderRemote(box, ks) {
     if (!on() || !remote.length) return;
@@ -1854,7 +1858,7 @@ var DRV = (() => {
       row.innerHTML = `<span class="av" style="background:#1a6fe8">☁</span><span class="tx"><b></b><small></small></span><span class="hbtns"><button type="button" class="hb pl">▶</button><button type="button" class="hb rm">✕</button></span>`;
       row.querySelector("b").textContent = f.name;
       row.querySelector("small").textContent = `${new Date(f.createdTime).toLocaleDateString()} · ${(+f.size / 1048576).toFixed(1)} MB · Drive`;
-      const play = async () => { try { pill(true); const b = await fetchBlob(f); const k = f.appProperties?.ry || "h:" + Date.parse(f.createdTime); await idb.set(k, { name: f.name, blob: b, did: f.id }); pill(false); renderHist(); playModal(b, f.name); } catch (e) { pill(false); log("❌ " + (e.message || e)); } };
+      const play = async () => { try { pill(true); const b = await fetchBlob(f); const k = f.appProperties?.ry || "h:" + Date.parse(f.createdTime); await idb.set(k, { name: f.name, blob: b, did: f.id }); pill(false); renderHist(); playModal(b, f.name); } catch (e) { pill(false); if (/Drive 404/.test(e.message || "")) { remote = remote.filter((x) => x.id !== f.id); renderHist(); return log("☁️ ဒီ video Drive ထဲမှာ မရှိတော့ဘူး – စာရင်းကနေ ဖယ်လိုက်ပြီ"); } log("❌ " + (e.message || e)); } };
       row.querySelector(".pl").onclick = play; row.querySelector(".av").onclick = play;
       row.querySelector(".rm").onclick = async () => { if (await uiConfirm("Drive ထဲက ဒီ video ဖျက်မလား?")) { await del(f.id); renderHist(); } };
       box.appendChild(row);
