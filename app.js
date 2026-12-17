@@ -1046,7 +1046,7 @@ async function build(withVoice) {
   lastOut = { blob: new Blob([data.buffer], { type: "video/mp4" }), nm: a.download };
   { const d = document.createElement("a"); d.className = "mbtn ghost2"; d.href = url; d.download = a.download; d.textContent = "⬇️ Download"; d.onclick = (e) => { e.preventDefault(); dlPick(lastOut.blob, lastOut.nm); };
     uiModal({ icon: "🎉", title: "Video ရပါပြီ!", text: a.download, ok: "▶️ ကြည့်မယ်", extra: d }).then((v) => { if (v) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.play().catch(() => {}); } }); }
-  idb.set("h:" + Date.now(), { name: a.download, blob: new Blob([data.buffer], { type: "video/mp4" }) }).then(renderHist);
+  histAdd(a.download, new Blob([data.buffer], { type: "video/mp4" }));
 }
 // ---------- v36: video ဖျက် + Download size ----------
 var lastOut = null;
@@ -1114,9 +1114,11 @@ async function renderHist() {
     const dl = row.querySelector(".dl"); dl.href = "#"; dl.onclick = (e) => { e.preventDefault(); dlPick(it.blob, nm); };
     const play = () => playModal(it.blob, nm);
     row.querySelector(".pl").onclick = play; row.querySelector(".av").onclick = play;
-    row.querySelector(".rm").onclick = async () => { if (await uiConfirm("ဒီ video ဖျက်မလား?")) { await idb.del(k); renderHist(); } };
+    row.querySelector(".rm").onclick = async () => { if (await uiConfirm(it.did ? "ဒီ video ဖျက်မလား? (Google Drive ထဲကပါ ဖျက်မယ်)" : "ဒီ video ဖျက်မလား?")) { await idb.del(k); if (it.did) DRV?.del(it.did); renderHist(); } };
+    if (it.did) row.querySelector(".av").textContent = "☁";
     box.appendChild(row);
   }
+  DRV?.renderRemote(box, ks);
 }
 // Google/mp3 အသံဟောင်းတွေ အလိုလို ရှင်း
 (async () => { let n = 0; for (const k of await idb.keys()) if (String(k).startsWith("t:")) { const v = await idb.get(k); if (v && (v.g || (v.ext === "mp3" && !v.e))) { await idb.del(k); n++; } } if (n) log(`🧹 Google အသံဟောင်း ${n} ကြောင်း ဖျက်ပြီး`); })();
@@ -1633,7 +1635,7 @@ function blurRect() {
     const r = $("result"); r.src = url; r.classList.add("show");
     const a = $("dl"); a.href = url; a.download = nm; a.classList.remove("hidden"); a.textContent = "⬇️ Video Download";
     lastOut = { blob, nm }; prog(100); log("✅ ပြီးပါပြီ!");
-    idb.set("h:" + Date.now(), { name: nm, blob }).then(renderHist);
+    histAdd(nm, blob);
     r.scrollIntoView({ behavior: "smooth", block: "center" });
   });
   const findB64 = (o, kind) => { if (!o || typeof o !== "object") return null; if (o.type === kind && o.data) return o; for (const v of Object.values(o)) { const r = findB64(v, kind); if (r) return r; } return null; };
@@ -1653,7 +1655,7 @@ function blurRect() {
         const blob = new Blob([unb64(v.data)], { type: "video/mp4" }), url = URL.createObjectURL(blob), nm = "omni_" + Date.now() + ".mp4";
         const rv = $("result"); rv.src = url; rv.classList.add("show");
         const a = $("dl"); a.href = url; a.download = nm; a.classList.remove("hidden"); lastOut = { blob, nm };
-        idb.set("h:" + Date.now(), { name: nm, blob }).then(renderHist); pill(false); log("✅ ပြီးပါပြီ!"); return;
+        histAdd(nm, blob); pill(false); log("✅ ပြီးပါပြီ!"); return;
       } catch (e) { last = String(e.message || e); }
     }
     pill(false);
@@ -1756,4 +1758,139 @@ function blurRect() {
         else if (await uiConfirm("Logout လုပ်မလား?", "👋")) out(); } catch (e) { toast(e.message, "err"); } }));
   }
   paint();
+})();
+
+// ---------- v99 Google Drive sync (user's own Drive, scope drive.file, no backend) ----------
+async function histAdd(name, blob) {
+  const k = "h:" + Date.now();
+  await idb.set(k, { name, blob }); renderHist();
+  DRV?.upVideo(k, name, blob);
+}
+var DRV = (() => {
+  const CID = "1071828099462-feqk4qs3tid3d7s2pppfhaugt1hjbdm0.apps.googleusercontent.com";
+  const SC = "https://www.googleapis.com/auth/drive.file", API = "https://www.googleapis.com/drive/v3/files", UP = "https://www.googleapis.com/upload/drive/v3/files";
+  const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+  let tok = null, exp = 0, tc = null, folder = LS("ry_drvF") || "", remote = [], busy = false;
+  const on = () => LS("ry_drv") === "1";
+  const gis = () => window.google?.accounts?.oauth2 ? Promise.resolve() : new Promise((r, j) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = r; s.onerror = () => j(new Error("Google login မဖွင့်နိုင်ဘူး")); document.head.appendChild(s); });
+  async function token(interactive) {
+    if (tok && Date.now() < exp - 60000) return tok;
+    await gis();
+    return new Promise((r, j) => {
+      tc = google.accounts.oauth2.initTokenClient({ client_id: CID, scope: SC, callback: (t) => { if (t.error) return j(new Error(t.error)); tok = t.access_token; exp = Date.now() + (+t.expires_in || 3600) * 1000; r(tok); }, error_callback: (e) => j(new Error(e.type || "login cancel")) });
+      tc.requestAccessToken({ prompt: interactive ? "consent" : "", hint: LS("ry_drvE") || undefined });
+    });
+  }
+  async function api(url, o = {}, raw) {
+    const t = await token(false);
+    const r = await fetch(url, { ...o, headers: { Authorization: "Bearer " + t, ...(o.headers || {}) } });
+    if (r.status === 401) { tok = null; return api(url, o, raw); }
+    if (!r.ok && r.status !== 204) throw new Error("Drive " + r.status + " " + (await r.text()).slice(0, 120));
+    return raw ? r : r.status === 204 ? null : r.json();
+  }
+  async function dir() {
+    if (folder) { try { const f = await api(`${API}/${folder}?fields=id,trashed`); if (!f.trashed) return folder; } catch (e) {} }
+    const q = encodeURIComponent("name='RecapYoon' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+    const l = await api(`${API}?q=${q}&fields=files(id)&spaces=drive`);
+    folder = l.files[0]?.id || (await api(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "RecapYoon", mimeType: "application/vnd.google-apps.folder" }) })).id;
+    LS("ry_drvF", folder); return folder;
+  }
+  async function find(name) { const q = encodeURIComponent(`name='${name}' and '${await dir()}' in parents and trashed=false`); return (await api(`${API}?q=${q}&fields=files(id)`)).files[0]?.id; }
+  async function putJson(name, obj) {
+    const id = await find(name), body = JSON.stringify(obj);
+    if (id) return api(`${UP}/${id}?uploadType=media`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
+    const fd = new FormData();
+    fd.append("m", new Blob([JSON.stringify({ name, parents: [await dir()] })], { type: "application/json" }));
+    fd.append("f", new Blob([body], { type: "application/json" }));
+    return api(`${UP}?uploadType=multipart`, { method: "POST", body: fd });
+  }
+  async function getJson(name) { const id = await find(name); return id ? api(`${API}/${id}?alt=media`) : null; }
+  // ---- settings + subtitles ----
+  const skip = /^(ry_job|ry_drv|ry_auth|ry_i18n2_|dm_ffmt)/;
+  function setDump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(dm_|ry_)/.test(k) && !skip.test(k)) o[k] = localStorage.getItem(k); } return o; }
+  async function subsDump() { const o = {}; for (const k of await idb.keys()) if (/^v:.*:segs$/.test(String(k))) o[k] = await idb.get(k); return o; }
+  async function pushMeta() { await putJson("settings.json", setDump()); await putJson("subtitles.json", await subsDump()); }
+  async function pullMeta() {
+    const st = await getJson("settings.json"); let ch = 0;
+    if (st) for (const [k, v] of Object.entries(st)) if (!skip.test(k) && LS(k) !== v) { if (k === "dm_keys" && LS(k) && v.length < LS(k).length) continue; LS(k, v); ch++; }
+    const sb = await getJson("subtitles.json"); if (sb) for (const [k, v] of Object.entries(sb)) if (!(await idb.get(k))) await idb.set(k, v);
+    return ch;
+  }
+  // ---- videos ----
+  async function upVideo(k, name, blob) {
+    if (!on()) return;
+    try {
+      log("☁️ Drive ထဲ တင်နေတယ်… " + (blob.size / 1048576).toFixed(0) + " MB");
+      const t = await token(false);
+      const s = await fetch(`${UP}?uploadType=resumable`, { method: "POST", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(blob.size) }, body: JSON.stringify({ name, parents: [await dir()], appProperties: { ry: k } }) });
+      const loc = s.headers.get("Location"); if (!s.ok || !loc) throw new Error("Drive " + s.status);
+      const r = await fetch(loc, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: blob });
+      if (!r.ok) throw new Error("Drive " + r.status);
+      const f = await r.json(), it = await idb.get(k); if (it) await idb.set(k, { ...it, did: f.id });
+      log("☁️ Drive ထဲ သိမ်းပြီး"); renderHist(); pushMeta().catch(() => {});
+    } catch (e) { log("⚠️ Drive တင်မရ: " + (e.message || e) + " – ဖုန်းထဲမှာတော့ ရှိတယ်"); }
+  }
+  async function list() {
+    const q = encodeURIComponent(`'${await dir()}' in parents and mimeType='video/mp4' and trashed=false`);
+    let out = [], pt = "";
+    do { const l = await api(`${API}?q=${q}&fields=nextPageToken,files(id,name,size,createdTime,appProperties)&pageSize=200${pt ? "&pageToken=" + pt : ""}`); out = out.concat(l.files); pt = l.nextPageToken; } while (pt);
+    return out;
+  }
+  async function del(id) { try { await api(`${API}/${id}`, { method: "DELETE" }); remote = remote.filter((f) => f.id !== id); } catch (e) { log("⚠️ Drive ဖျက်မရ: " + (e.message || e)); } }
+  async function fetchBlob(f) { log("☁️ Drive ကနေ ယူနေတယ်…"); const r = await api(`${API}/${f.id}?alt=media`, {}, true); return new Blob([await r.blob()], { type: "video/mp4" }); }
+  function renderRemote(box, ks) {
+    if (!on() || !remote.length) return;
+    const have = new Set(ks.map(String));
+    const ids = new Set(); // local items already linked
+    remote.filter((f) => !have.has(f.appProperties?.ry || "")).forEach((f) => {
+      if (box.querySelector(".hempty")) box.innerHTML = "";
+      const row = document.createElement("div"); row.className = "hh";
+      row.innerHTML = `<span class="av" style="background:#1a6fe8">☁</span><span class="tx"><b></b><small></small></span><span class="hbtns"><button type="button" class="hb pl">▶</button><button type="button" class="hb rm">✕</button></span>`;
+      row.querySelector("b").textContent = f.name;
+      row.querySelector("small").textContent = `${new Date(f.createdTime).toLocaleDateString()} · ${(+f.size / 1048576).toFixed(1)} MB · Drive`;
+      const play = async () => { try { pill(true); const b = await fetchBlob(f); const k = f.appProperties?.ry || "h:" + Date.parse(f.createdTime); await idb.set(k, { name: f.name, blob: b, did: f.id }); pill(false); renderHist(); playModal(b, f.name); } catch (e) { pill(false); log("❌ " + (e.message || e)); } };
+      row.querySelector(".pl").onclick = play; row.querySelector(".av").onclick = play;
+      row.querySelector(".rm").onclick = async () => { if (await uiConfirm("Drive ထဲက ဒီ video ဖျက်မလား?")) { await del(f.id); renderHist(); } };
+      box.appendChild(row);
+    });
+  }
+  async function sync(quiet) {
+    if (!on() || busy) return; busy = true;
+    try {
+      const ch = await pullMeta();
+      remote = await list();
+      // local videos not yet on Drive -> upload
+      const ids = new Set(remote.map((f) => f.id));
+      for (const k of (await idb.keys()).filter((x) => String(x).startsWith("h:"))) {
+        const it = await idb.get(k); if (!it) continue;
+        if (it.did && !ids.has(it.did)) { await idb.set(k, { ...it, did: undefined }); continue; } // deleted on another device: keep local copy only
+        if (!it.did && it.blob) await upVideo(k, it.name, it.blob);
+      }
+      remote = await list();
+      await pushMeta(); renderHist(); paint();
+      if (!quiet) log("☁️ Drive နဲ့ ညှိပြီး – video " + remote.length);
+      if (ch && !quiet) log("☁️ Setting " + ch + " ခု Drive ကနေ ယူပြီး – refresh လုပ်ရင် အကုန်သက်ရောက်မယ်");
+    } catch (e) { if (!quiet) log("⚠️ Drive: " + (e.message || e)); }
+    finally { busy = false; }
+  }
+  async function connect() {
+    try {
+      await token(true); LS("ry_drv", "1");
+      try { const a = await api("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)"); LS("ry_drvE", a.user.emailAddress); } catch (e) {}
+      paint(); await sync(false);
+    } catch (e) { uiAlert("Google Drive ချိတ်မရ: " + (e.message || e), "☁️"); }
+  }
+  async function menu() {
+    if (!on()) return connect();
+    const ok = await uiModal({ icon: "☁️", title: "Google Drive", text: (LS("ry_drvE") || "") + "\nVideo, စာတန်း, setting တွေ Drive ထဲ RecapYoon folder မှာ သိမ်းထားတယ်", ok: "🔄 Sync", cancel: "ဖြုတ်မယ်" });
+    if (ok) return sync(false);
+    if (await uiConfirm("Drive ချိတ်ထားတာ ဖြုတ်မလား? (Drive ထဲက file တွေ မဖျက်ဘူး)")) { try { if (tok) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; remote = []; LS("ry_drv", null); LS("ry_drvE", null); LS("ry_drvF", null); folder = ""; paint(); renderHist(); }
+  }
+  function paint() { const e = $("prDe"); if (e) e.textContent = on() ? (LS("ry_drvE") || "ချိတ်ပြီး").replace(/@.*/, "") + " ✓" : "ချိတ်မယ်"; }
+  if ($("prD")) $("prD").onclick = (e) => { e.preventDefault(); menu(); };
+  paint();
+  let pend = 0; const soon = () => { if (!on() || !tok) return; clearTimeout(pend); pend = setTimeout(() => pushMeta().catch(() => {}), 8000); };
+  const _set = idb.set; idb.set = (k, v) => { const p = _set(k, v); if (/^v:.*:segs$/.test(String(k))) soon(); return p; };
+  if (on()) setTimeout(() => sync(true), 2500);
+  return { upVideo, del, renderRemote, sync, connect };
 })();
