@@ -1773,18 +1773,23 @@ var DRV = (() => {
   let tok = null, exp = 0, tc = null, folder = LS("ry_drvF") || "", remote = [], busy = false;
   const on = () => LS("ry_drv") === "1";
   const gis = () => window.google?.accounts?.oauth2 ? Promise.resolve() : new Promise((r, j) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = r; s.onerror = () => j(new Error("Google login မဖွင့်နိုင်ဘူး")); document.head.appendChild(s); });
+  try { const c = JSON.parse(LS("ry_drvT") || "null"); if (c && c.e > Date.now() + 60000) { tok = c.t; exp = c.e; } } catch (e) {}
+  let armed = false;
+  const arm = () => { if (armed || !on()) return; armed = true; const f = () => { document.removeEventListener("pointerup", f, true); armed = false; sync(true); }; document.addEventListener("pointerup", f, true); };
   async function token(interactive) {
     if (tok && Date.now() < exp - 60000) return tok;
+    // Browsers block a login popup that is not started by a tap: wait for the user's next tap instead
+    if (!interactive && navigator.userActivation && !navigator.userActivation.isActive) { arm(); throw new Error("tap"); }
     await gis();
     return new Promise((r, j) => {
-      tc = google.accounts.oauth2.initTokenClient({ client_id: CID, scope: SC, callback: (t) => { if (t.error) return j(new Error(t.error)); tok = t.access_token; exp = Date.now() + (+t.expires_in || 3600) * 1000; r(tok); }, error_callback: (e) => j(new Error(e.type || "login cancel")) });
+      tc = google.accounts.oauth2.initTokenClient({ client_id: CID, scope: SC, callback: (t) => { if (t.error) return j(new Error(t.error)); tok = t.access_token; exp = Date.now() + (+t.expires_in || 3600) * 1000; LS("ry_drvT", JSON.stringify({ t: tok, e: exp })); r(tok); }, error_callback: (e) => j(new Error(e.type || "login cancel")) });
       tc.requestAccessToken({ prompt: interactive ? "consent" : "", hint: LS("ry_drvE") || undefined });
     });
   }
   async function api(url, o = {}, raw) {
     const t = await token(false);
     const r = await fetch(url, { ...o, headers: { Authorization: "Bearer " + t, ...(o.headers || {}) } });
-    if (r.status === 401) { tok = null; return api(url, o, raw); }
+    if (r.status === 401) { tok = null; LS("ry_drvT", null); return api(url, o, raw); }
     if (!r.ok && r.status !== 204) throw new Error("Drive " + r.status + " " + (await r.text()).slice(0, 120));
     return raw ? r : r.status === 204 ? null : r.json();
   }
@@ -1828,7 +1833,7 @@ var DRV = (() => {
       if (!r.ok) throw new Error("Drive " + r.status);
       const f = await r.json(), it = await idb.get(k); if (it) await idb.set(k, { ...it, did: f.id });
       log("☁️ Drive ထဲ သိမ်းပြီး"); renderHist(); pushMeta().catch(() => {});
-    } catch (e) { log("⚠️ Drive တင်မရ: " + (e.message || e) + " – ဖုန်းထဲမှာတော့ ရှိတယ်"); }
+    } catch (e) { if (e.message === "tap") return log("☁️ Screen ကို တစ်ချက်နှိပ်ရင် Drive ထဲ တင်ပေးမယ်"); log("⚠️ Drive တင်မရ: " + (e.message || e) + " – ဖုန်းထဲမှာတော့ ရှိတယ်"); }
   }
   async function list() {
     const q = encodeURIComponent(`'${await dir()}' in parents and mimeType='video/mp4' and trashed=false`);
@@ -1870,7 +1875,7 @@ var DRV = (() => {
       await pushMeta(); renderHist(); paint();
       if (!quiet) log("☁️ Drive နဲ့ ညှိပြီး – video " + remote.length);
       if (ch && !quiet) log("☁️ Setting " + ch + " ခု Drive ကနေ ယူပြီး – refresh လုပ်ရင် အကုန်သက်ရောက်မယ်");
-    } catch (e) { if (!quiet) log("⚠️ Drive: " + (e.message || e)); }
+    } catch (e) { if (!quiet && e.message !== "tap") log("⚠️ Drive: " + (e.message || e)); }
     finally { busy = false; }
   }
   async function connect() {
@@ -1885,7 +1890,7 @@ var DRV = (() => {
     if (!on()) return connect();
     const ok = await uiModal({ icon: "☁️", title: "Google Drive", text: (LS("ry_drvE") || "") + "\nVideo, စာတန်း, setting တွေ Drive ထဲ RecapYoon folder မှာ သိမ်းထားတယ်", ok: "🔄 Sync", cancel: "ဖြုတ်မယ်" });
     if (ok) return sync(false);
-    if (await uiConfirm("Drive ချိတ်ထားတာ ဖြုတ်မလား? (Drive ထဲက file တွေ မဖျက်ဘူး)")) { try { if (tok) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; remote = []; LS("ry_drv", null); LS("ry_drvE", null); LS("ry_drvF", null); folder = ""; location.reload(); }
+    if (await uiConfirm("Drive ချိတ်ထားတာ ဖြုတ်မလား? (Drive ထဲက file တွေ မဖျက်ဘူး)")) { try { if (tok) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; remote = []; LS("ry_drv", null); LS("ry_drvT", null); LS("ry_drvE", null); LS("ry_drvF", null); folder = ""; location.reload(); }
   }
   function paint() { const e = $("prDe"); if (e) e.textContent = on() ? (LS("ry_drvE") || "ချိတ်ပြီး").replace(/@.*/, "") + " ✓" : "ချိတ်မယ်"; }
   if ($("prD")) $("prD").onclick = (e) => { e.preventDefault(); menu(); };
@@ -1903,6 +1908,6 @@ var DRV = (() => {
   paint();
   let pend = 0; const soon = () => { if (!on() || !tok) return; clearTimeout(pend); pend = setTimeout(() => pushMeta().catch(() => {}), 8000); };
   const _set = idb.set; idb.set = (k, v) => { const p = _set(k, v); if (/^v:.*:segs$/.test(String(k))) soon(); return p; };
-  if (on()) setTimeout(() => sync(true), 2500);
+  if (on()) { if (tok) setTimeout(() => sync(true), 2500); else arm(); }
   return { upVideo, del, renderRemote, sync, connect };
 })();
