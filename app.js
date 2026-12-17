@@ -1916,3 +1916,74 @@ var DRV = (() => {
   if (on()) { if (tok) setTimeout(() => sync(true), 2500); else arm(); }
   return { upVideo, del, renderRemote, sync, connect };
 })();
+
+
+// ---------- v108 Agnes + Anam video ----------
+(function () {
+  const g = (k) => localStorage.getItem(k) || "";
+  $("agK").value = g("ry_agK"); $("anK").value = g("ry_anK"); $("anW").value = g("ry_anW");
+  $("saveVK").onclick = () => { localStorage.setItem("ry_agK", $("agK").value.trim()); localStorage.setItem("ry_anK", $("anK").value.trim()); localStorage.setItem("ry_anW", $("anW").value.trim().replace(/\/+$/, "")); uiAlert("သိမ်းပြီးပါပြီ", "✅"); };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const show = async (url, nm) => {
+    const rv = $("result"), a = $("dl");
+    try {
+      const r = await fetch(url); if (!r.ok) throw 0;
+      const blob = await r.blob(), u = URL.createObjectURL(blob);
+      rv.src = u; a.href = u; a.download = nm; lastOut = { blob, nm }; histAdd(nm, blob);
+    } catch (e) { rv.src = url; a.href = url; a.target = "_blank"; a.removeAttribute("download"); }
+    rv.classList.add("show"); a.classList.remove("hidden"); pill(false); log("✅ ပြီးပါပြီ!");
+  };
+  $("stAgnes").onclick = async () => {
+    const k = g("ry_agK"); if (!k) { location.hash = "#settings"; return uiAlert("Agnes AI key အရင်ထည့်ပါ", "🔑"); }
+    const topic = $("stTopic").value.trim(); if (!topic) return uiAlert("ဘာအကြောင်း video လဲ ရေးထည့်ပါ", "🎞️");
+    const H = { Authorization: "Bearer " + k, "Content-Type": "application/json" };
+    log("🆓 Agnes video ထုတ်နေတယ်..."); pill(true);
+    try {
+      let r = await fetch("https://apihub.agnes-ai.com/v1/videos", { method: "POST", headers: H, body: JSON.stringify({ model: "agnes-video-2.5-flash", prompt: topic, mode: "text", seconds: "5", size: "720P", aspect_ratio: $("stAR").value }) });
+      let j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(r.status + ": " + (j.error?.message || j.message || JSON.stringify(j).slice(0, 160)));
+      const id = j.video_id || j.id;
+      for (let i = 0; i < 200; i++) {
+        await sleep(i < 5 ? 3000 : 5000);
+        r = await fetch(`https://apihub.agnes-ai.com/agnesapi?video_id=${encodeURIComponent(id)}&model_name=agnes-video-2.5-flash`, { headers: { Authorization: "Bearer " + k } });
+        if (r.status === 429) continue;
+        j = await r.json().catch(() => ({}));
+        if (j.status === "completed" && j.url) return show(j.url, "agnes_" + Date.now() + ".mp4");
+        if (j.status === "failed") throw new Error(j.error?.message || "failed");
+        if (j.progress != null) log(`⏳ ${j.progress}%`);
+      }
+      throw new Error("အချိန်ကြာလွန်းတယ်");
+    } catch (e) { pill(false); uiAlert("❌ Agnes မရဘူး\n\n" + (e.message || e)); }
+  };
+  const anH = () => ({ Authorization: "Bearer " + g("ry_anK") });
+  $("anLoad").onclick = async () => {
+    if (!g("ry_anK")) { location.hash = "#settings"; return uiAlert("Anam AI key အရင်ထည့်ပါ", "🔑"); }
+    try {
+      const [a, v] = await Promise.all([fetch("https://api.anam.ai/v1/avatars?perPage=100", { headers: anH() }).then((r) => r.json()), fetch("https://api.anam.ai/v1/voices?perPage=100", { headers: anH() }).then((r) => r.json())]);
+      const fill = (el, arr, lab) => { el.innerHTML = ""; (arr || []).forEach((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = lab(x); el.appendChild(o); }); };
+      fill($("anAv"), a.data, (x) => x.displayName + (x.variantName ? " · " + x.variantName : ""));
+      fill($("anVo"), v.data, (x) => x.displayName + (x.gender ? " · " + x.gender[0] : "") + (x.country ? " · " + x.country : ""));
+      log(`👤 ${a.data?.length || 0} avatar · 🔊 ${v.data?.length || 0} အသံ`);
+    } catch (e) { uiAlert("❌ စာရင်းမရဘူး – key စစ်ပါ\n\n" + (e.message || e)); }
+  };
+  $("anMake").onclick = async () => {
+    const w = g("ry_anW"); if (!g("ry_anK")) { location.hash = "#settings"; return uiAlert("Anam AI key အရင်ထည့်ပါ", "🔑"); }
+    const script = $("stTopic").value.trim(); if (!script) return uiAlert("Avatar ပြောမယ့်စာ ရေးထည့်ပါ", "🗣️");
+    if (!$("anAv").value || !$("anVo").value) return uiAlert("🔄 စာရင်းယူ ပြီး Avatar နဲ့ အသံ ရွေးပါ", "👤");
+    log("🗣️ Avatar video ထုတ်နေတယ်..."); pill(true);
+    try {
+      let r = await fetch(w ? w + "/v1/avatar-videos" : location.origin + "/api/anam?p=/v1/avatar-videos", { method: "POST", headers: { ...anH(), "Content-Type": "application/json", "X-Idem": "ry" + Date.now() }, body: JSON.stringify({ script, avatarId: $("anAv").value, voiceId: $("anVo").value }) });
+      let j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(r.status + ": " + (j.message || j.error?.message || JSON.stringify(j).slice(0, 160)));
+      for (let i = 0; i < 200; i++) {
+        await sleep(5000);
+        r = await fetch("https://api.anam.ai/v1/avatar-videos/" + encodeURIComponent(j.id), { headers: anH() });
+        const s = await r.json().catch(() => ({}));
+        if (s.status === "completed" && s.content?.available && s.content.url) return show(s.content.url, "anam_" + Date.now() + ".mp4");
+        if (s.status === "failed" || s.status === "cancelled") throw new Error(s.failure?.code || s.status);
+        if (s.status) log("⏳ " + s.status);
+      }
+      throw new Error("အချိန်ကြာလွန်းတယ်");
+    } catch (e) { pill(false); uiAlert("❌ Anam မရဘူး\n\n" + (e.message || e) + (g("ry_anW") ? "" : "\n\n💡 404 ဆို Vercel မှာ api/anam.js တင်ပါ")); }
+  };
+})();
