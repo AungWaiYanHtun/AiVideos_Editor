@@ -293,7 +293,7 @@ async function ffBlob(pkg, name, mime) {
 
 async function getFF() {
   if (ffmpeg) return ffmpeg;
-  log("⏳ Video engine ဖွင့်နေတယ် v96 (ပထမဆုံးအကြိမ် ~30MB download၊ နောက်တစ်ခါ မလိုတော့)...");
+  log("⏳ Video engine ဖွင့်နေတယ် v97 (ပထမဆုံးအကြိမ် ~30MB download၊ နောက်တစ်ခါ မလိုတော့)...");
   const mk = () => { const f = new FFmpeg(); f.on("progress", ({ progress }) => { if (progress > 0 && progress <= 1) prog(progress * 100); }); return f; };
   const mt = self.crossOriginIsolated && localStorage.getItem("dm_ffmt") === "1"; // v96: multi-thread hangs on some phones → off unless turned on
   caches.delete("recapyoon-ffcore").catch(() => {});
@@ -314,11 +314,14 @@ async function getFF() {
   }
   ffmpeg = mk();
   try {
-    await ffmpeg.load({
+    const cfg = {
       coreURL: await ffBlob(FFV.st, "ffmpeg-core.js", "text/javascript"),
       wasmURL: await ffBlob(FFV.st, "ffmpeg-core.wasm", "application/wasm"),
-    });
-  } catch (e) { ffmpeg = null; log("❌ Engine download မရပါ – internet စစ်ပြီး ပြန်နှိပ်ပါ"); throw e; }
+    };
+    log("⏳ Engine စဖွင့်နေတယ်...");
+    // v97: never hang forever at 0% – give up after 60 s with a clear message
+    let to; await Promise.race([ffmpeg.load(cfg), new Promise((_, rej) => { to = setTimeout(() => rej(new Error("load timeout")), 60000); })]); clearTimeout(to);
+  } catch (e) { try { ffmpeg && ffmpeg.terminate(); } catch {} ffmpeg = null; if (e.cx) throw e; log(/load timeout/.test(e.message) ? (self.crossOriginIsolated ? "❌ Engine မဖွင့်နိုင် – vercel.json အသစ်နဲ့ အစားထိုးပြီး page ကို ပိတ်ဖွင့်ပါ" : "❌ Engine မဖွင့်နိုင် – page ကို ပိတ်ပြီး ပြန်ဖွင့်ပါ") : "❌ Engine download မရပါ – internet စစ်ပြီး ပြန်နှိပ်ပါ"); throw e; }
   log("✅ Engine အဆင်သင့်");
   return ffmpeg;
 }
