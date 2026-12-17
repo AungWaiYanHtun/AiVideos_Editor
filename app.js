@@ -278,7 +278,7 @@ async function ffBlob(pkg, name, mime) {
       for (;;) {
         const { done, value } = await rd.read(); if (done) break;
         kick(); parts.push(value); got += value.length;
-        if (name.endsWith(".wasm") && got - shown > 1.5e6) { shown = got; const mb = (got / 1048576).toFixed(1); prog(total ? got / total * 100 : 0); const p = $("fpill"); if (p) p.querySelector("span").textContent = `⏳ Engine ${mb}${total ? "/" + (total / 1048576).toFixed(0) : ""} MB`; if (JOB) jobRow(); }
+        if (name.endsWith(".wasm") && got - shown > 1.5e6) { shown = got; const mb = (got / 1048576).toFixed(1);  const p = $("fpill"); if (p) p.querySelector("span").textContent = `⏳ Engine ${mb} MB`; if (JOB) jobRow(); }
         if (CANCEL) { ac.abort(); throw Object.assign(new Error("cancel"), { cx: true }); }
       }
       clearTimeout(timer);
@@ -298,14 +298,17 @@ async function getFF() {
   if (mt) {
     try {
       ffmpeg = mk();
-      await ffmpeg.load({
+      const cfg = {
         coreURL: await ffBlob(FFV.mt, "ffmpeg-core.js", "text/javascript"),
         wasmURL: await ffBlob(FFV.mt, "ffmpeg-core.wasm", "application/wasm"),
         workerURL: await ffBlob(FFV.mt, "ffmpeg-core.worker.js", "text/javascript"),
-      });
+      };
+      log("⏳ ⚡ Engine စဖွင့်နေတယ်...");
+      // v95: some phones hang forever starting the multi-thread engine → give up after 20 s and never try it again on this phone
+      let to; await Promise.race([ffmpeg.load(cfg), new Promise((_, rej) => { to = setTimeout(() => rej(new Error("mt timeout")), 20000); })]); clearTimeout(to);
       log("✅ Engine အဆင်သင့် ⚡ (မြန်နှုန်းမြင့်)");
       return ffmpeg;
-    } catch (e) { try { ffmpeg.terminate(); } catch {} ffmpeg = null; if (e.cx) throw e; log("⚠️ ⚡ engine မရ – ပုံမှန် engine နဲ့ ဆက်လုပ်မယ်"); }
+    } catch (e) { try { ffmpeg.terminate(); } catch {} ffmpeg = null; if (e.cx) throw e; if (/mt timeout/.test(e.message)) localStorage.setItem("dm_ffmt", "0"); log("⚠️ ⚡ engine မရ – ပုံမှန် engine နဲ့ ဆက်လုပ်မယ်"); }
   }
   ffmpeg = mk();
   try {
