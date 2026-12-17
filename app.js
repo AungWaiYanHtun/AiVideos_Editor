@@ -259,29 +259,62 @@ $("file").onchange = () => {
   idb.get(vidKey() + ":segs").then((old) => { if (old && old.length && !segs.length) { segs = old; renderSegs(); log(`♻️ ဒီ video ရဲ့ စာကြောင်း ${old.length} ကြောင်းနဲ့ ရပြီးသားအသံတွေ ပြန်ရပြီ – 🚀 နှိပ်ရင် ကျန်တာပဲ ဆက်လုပ်မယ်`); } });
 };
 
+// v94: engine files come from jsDelivr (unpkg fallback), with live MB progress, a 25 s stall timeout, and a permanent local cache
+const FFV = { st: "@ffmpeg/core@0.12.6/dist/esm", mt: "@ffmpeg/core-mt@0.12.6/dist/esm" };
+const CDNS = ["https://cdn.jsdelivr.net/npm/", "https://unpkg.com/"];
+async function ffBlob(pkg, name, mime) {
+  const cache = await caches.open("recapyoon-ffcore").catch(() => null), key = `https://ffcore.local/${pkg}/${name}`;
+  const hit = cache && await cache.match(key);
+  if (hit) return URL.createObjectURL(new Blob([await hit.arrayBuffer()], { type: mime }));
+  let lastErr;
+  for (const cdn of CDNS) {
+    const ac = new AbortController(); let timer;
+    const kick = () => { clearTimeout(timer); timer = setTimeout(() => ac.abort(), 25000); };
+    try {
+      kick();
+      const r = await fetch(cdn + pkg + "/" + name, { signal: ac.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const total = +r.headers.get("content-length") || 0, rd = r.body.getReader(), parts = []; let got = 0, shown = 0;
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        kick(); parts.push(value); got += value.length;
+        if (name.endsWith(".wasm") && got - shown > 1.5e6) { shown = got; const mb = (got / 1048576).toFixed(1); prog(total ? got / total * 100 : 0); const p = $("fpill"); if (p) p.querySelector("span").textContent = `⏳ Engine ${mb}${total ? "/" + (total / 1048576).toFixed(0) : ""} MB`; if (JOB) jobRow(); }
+        if (CANCEL) { ac.abort(); throw Object.assign(new Error("cancel"), { cx: true }); }
+      }
+      clearTimeout(timer);
+      const blob = new Blob(parts, { type: mime });
+      if (cache) cache.put(key, new Response(blob)).catch(() => {});
+      return URL.createObjectURL(blob);
+    } catch (err) { clearTimeout(timer); if (err.cx) throw err; lastErr = err; log(`⚠️ ${cdn.split("/")[2]} မရ (${err.name === "AbortError" ? "line နှေး" : err.message}) – နောက်တစ်ခုနဲ့ စမ်းမယ်`); }
+  }
+  throw lastErr;
+}
+
 async function getFF() {
   if (ffmpeg) return ffmpeg;
-  log("⏳ Video engine ဖွင့်နေတယ် (ပထမဆုံးအကြိမ် ~30MB download)...");
-  ffmpeg = new FFmpeg();
-  ffmpeg.on("progress", ({ progress }) => { if (progress > 0 && progress <= 1) prog(progress * 100); });
-  // v92: multi-thread engine (2–4x faster) when the page is crossOriginIsolated (vercel.json headers); falls back to single-thread
-  const mt = self.crossOriginIsolated && localStorage.getItem("dm_ffmt") !== "0", MT = CORE.replace("/core@", "/core-mt@");
-  try {
-    if (!mt) throw 0;
-    await ffmpeg.load({
-      coreURL: await toBlobURL(`${MT}/ffmpeg-core.js`, "text/javascript"),
-      wasmURL: await toBlobURL(`${MT}/ffmpeg-core.wasm`, "application/wasm"),
-      workerURL: await toBlobURL(`${MT}/ffmpeg-core.worker.js`, "text/javascript"),
-    });
-    log("✅ Engine အဆင်သင့် ⚡ (မြန်နှုန်းမြင့်)");
-  } catch (e) {
-    if (mt) { try { ffmpeg.terminate(); } catch {} ffmpeg = new FFmpeg(); ffmpeg.on("progress", ({ progress }) => { if (progress > 0 && progress <= 1) prog(progress * 100); }); }
-    await ffmpeg.load({
-      coreURL: await toBlobURL(`${CORE}/ffmpeg-core.js`, "text/javascript"),
-      wasmURL: await toBlobURL(`${CORE}/ffmpeg-core.wasm`, "application/wasm"),
-    });
-    log("✅ Engine အဆင်သင့်" + (self.crossOriginIsolated ? "" : " (⚡ မြန်နှုန်းမြင့်အတွက် vercel.json လို)"));
+  log("⏳ Video engine ဖွင့်နေတယ် (ပထမဆုံးအကြိမ် ~30MB download၊ နောက်တစ်ခါ မလိုတော့)...");
+  const mk = () => { const f = new FFmpeg(); f.on("progress", ({ progress }) => { if (progress > 0 && progress <= 1) prog(progress * 100); }); return f; };
+  const mt = self.crossOriginIsolated && localStorage.getItem("dm_ffmt") !== "0";
+  if (mt) {
+    try {
+      ffmpeg = mk();
+      await ffmpeg.load({
+        coreURL: await ffBlob(FFV.mt, "ffmpeg-core.js", "text/javascript"),
+        wasmURL: await ffBlob(FFV.mt, "ffmpeg-core.wasm", "application/wasm"),
+        workerURL: await ffBlob(FFV.mt, "ffmpeg-core.worker.js", "text/javascript"),
+      });
+      log("✅ Engine အဆင်သင့် ⚡ (မြန်နှုန်းမြင့်)");
+      return ffmpeg;
+    } catch (e) { try { ffmpeg.terminate(); } catch {} ffmpeg = null; if (e.cx) throw e; log("⚠️ ⚡ engine မရ – ပုံမှန် engine နဲ့ ဆက်လုပ်မယ်"); }
   }
+  ffmpeg = mk();
+  try {
+    await ffmpeg.load({
+      coreURL: await ffBlob(FFV.st, "ffmpeg-core.js", "text/javascript"),
+      wasmURL: await ffBlob(FFV.st, "ffmpeg-core.wasm", "application/wasm"),
+    });
+  } catch (e) { ffmpeg = null; log("❌ Engine download မရပါ – internet စစ်ပြီး ပြန်နှိပ်ပါ"); throw e; }
+  log("✅ Engine အဆင်သင့်");
   return ffmpeg;
 }
 
