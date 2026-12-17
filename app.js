@@ -263,9 +263,10 @@ $("file").onchange = () => {
 const FFV = { st: "@ffmpeg/core@0.12.6/dist/esm", mt: "@ffmpeg/core-mt@0.12.6/dist/esm" };
 const CDNS = ["https://cdn.jsdelivr.net/npm/", "https://unpkg.com/"];
 async function ffBlob(pkg, name, mime) {
-  const cache = await caches.open("recapyoon-ffcore").catch(() => null), key = `https://ffcore.local/${pkg}/${name}`;
-  const hit = cache && await cache.match(key);
-  if (hit) return URL.createObjectURL(new Blob([await hit.arrayBuffer()], { type: mime }));
+  const cache = await caches.open("ffcore-v1").catch(() => null), key = `https://ffcore.local/${pkg}/${name}`;
+  // v96: a cache read that stalls must not freeze the job – after 8 s go to the network instead
+  const hit = cache && await Promise.race([cache.match(key).then((r) => r && r.arrayBuffer()), new Promise((r) => setTimeout(() => r(null), 8000))]).catch(() => null);
+  if (hit && hit.byteLength) return URL.createObjectURL(new Blob([hit], { type: mime }));
   let lastErr;
   for (const cdn of CDNS) {
     const ac = new AbortController(); let timer;
@@ -292,9 +293,10 @@ async function ffBlob(pkg, name, mime) {
 
 async function getFF() {
   if (ffmpeg) return ffmpeg;
-  log("⏳ Video engine ဖွင့်နေတယ် (ပထမဆုံးအကြိမ် ~30MB download၊ နောက်တစ်ခါ မလိုတော့)...");
+  log("⏳ Video engine ဖွင့်နေတယ် v96 (ပထမဆုံးအကြိမ် ~30MB download၊ နောက်တစ်ခါ မလိုတော့)...");
   const mk = () => { const f = new FFmpeg(); f.on("progress", ({ progress }) => { if (progress > 0 && progress <= 1) prog(progress * 100); }); return f; };
-  const mt = self.crossOriginIsolated && localStorage.getItem("dm_ffmt") !== "0";
+  const mt = self.crossOriginIsolated && localStorage.getItem("dm_ffmt") === "1"; // v96: multi-thread hangs on some phones → off unless turned on
+  caches.delete("recapyoon-ffcore").catch(() => {});
   if (mt) {
     try {
       ffmpeg = mk();
