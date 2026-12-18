@@ -909,10 +909,11 @@ const SF = {
   fonts: [["noto", "Noto Sans", '"Noto Sans Myanmar"', 700], ["serif", "Serif", '"Noto Serif Myanmar"', 700], ["padauk", "Padauk", '"Padauk"', 700], ["khyay", "Khyay", '"Myanmar Khyay"', 400]],
   styles: [["box", "⬛ Box"], ["outline", "🅰️ Outline"], ["shadow", "🌫️ Shadow"], ["glow", "✨ Glow"], ["card", "⬜ White card"]],
   colors: [["#ffffff", "White"], ["#ffd400", "Yellow"], ["#22d3ee", "Cyan"], ["#4ade80", "Green"], ["#fb7185", "Pink"]],
+  anims: [["none", "⏹ မရှိ"], ["fade", "🌫️ Fade"], ["pop", "💥 Pop"], ["slide", "⬆️ Slide"], ["bounce", "🏀 Bounce"], ["shake", "〰️ Shake"], ["type", "⌨️ Typing"], ["kara", "🎤 Karaoke"]],
 };
-const sfGet = () => ({ font: localStorage.getItem("ry_sfFont") || "noto", style: localStorage.getItem("ry_sfStyle") || "box", color: localStorage.getItem("ry_sfColor") || "#ffffff", size: +(localStorage.getItem("ry_sfSize") || 100), x: +(localStorage.getItem("ry_subX") || 50), y: +(localStorage.getItem("ry_subY") || 88), w: +(localStorage.getItem("ry_subW") || 90) });
-async function subPng(text, W) {
-  const o = sfGet(), F = SF.fonts.find((f) => f[0] === o.font) || SF.fonts[0];
+const sfGet = () => ({ font: localStorage.getItem("ry_sfFont") || "noto", style: localStorage.getItem("ry_sfStyle") || "box", color: localStorage.getItem("ry_sfColor") || "#ffffff", size: +(localStorage.getItem("ry_sfSize") || 100), x: +(localStorage.getItem("ry_subX") || 50), y: +(localStorage.getItem("ry_subY") || 88), w: +(localStorage.getItem("ry_subW") || 90), anim: localStorage.getItem("ry_sfAnim") || "none" });
+async function subPng(text, W, col) {
+  const o = sfGet(); if (col) o.color = col; const F = SF.fonts.find((f) => f[0] === o.font) || SF.fonts[0];
   await document.fonts.load(`${F[3]} 20px ${F[2]}`, "မြန်မာ").catch(() => {});
   const c = document.createElement("canvas"); const x = c.getContext("2d");
   let fs = Math.max(14, Math.round(W * 0.04 * o.size / 100)), font, lines;
@@ -946,6 +947,28 @@ async function subPng(text, W) {
   const blob = await new Promise((r) => c.toBlob(r, "image/png"));
   return { data: new Uint8Array(await blob.arrayBuffer()), h: c.height, w: c.width };
 }
+// v111: one animated subtitle line → filter parts ({IN}/{OUT} = video labels)
+async function subAnim(ff, i, s, A, xe, ye, idx, args) {
+  const S = +s.start.toFixed(2), D = Math.max(0.3, +(s.end - s.start).toFixed(2)), loop = (f) => args.push("-loop", "1", "-framerate", "25", "-t", D.toFixed(2), "-i", f);
+  loop(`s${i}.png`); let n = 1, ch = `[${idx}:v]format=rgba`;
+  const pre = [];
+  if (A === "kara") { // ပြောနေတုန်း အရောင်ပြောင်းသွား
+    const o = sfGet(), hc = o.color === "#ffd400" ? "#22d3ee" : "#ffd400";
+    const k = await subPng(s.tr, vW || 720, hc); await ff.writeFile(`k${i}.png`, k.data); loop(`k${i}.png`); n = 2;
+    pre.push(`[${idx + 1}:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*lte(X,W*T/${(D * 0.95).toFixed(2)})'[kh${i}]`);
+    ch = `[${idx}:v]format=rgba[kb${i}];[kb${i}][kh${i}]overlay=0:0:format=auto,format=rgba`;
+  }
+  if (A === "type") ch += `,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*lte(X,W*T/${Math.min(D * 0.7, 2.5).toFixed(2)})'`;
+  if (A !== "type" && A !== "kara") ch += `,fade=t=in:st=0:d=0.25:alpha=1`;
+  if (D > 0.8) ch += `,fade=t=out:st=${(D - 0.2).toFixed(2)}:d=0.2:alpha=1`;
+  ch += `,setpts=PTS+${S}/TB[sa${i}]`;
+  let x = xe, y = ye; const u = `(t-${S})`;
+  if (A === "slide") y = `${ye}+H*0.06*max(0\\,1-${u}/0.3)`;
+  if (A === "bounce") y = `${ye}-H*0.015*abs(sin(${u}*5))`;
+  if (A === "shake") x = `${xe}+W*0.006*sin(${u}*25)`;
+  if (A === "pop") y = `${ye}-H*0.05*exp(-${u}*7)*cos(${u}*22)`; // spring
+  return { fc: [...pre, ch, `{IN}[sa${i}]overlay=${x}:${y}:eof_action=pass:eval=frame{OUT}`], n };
+}
 // position of a subtitle png (w,h) on a W×H frame from the saved centre point
 const subXY = () => { const o = sfGet(); return [`max(0\\,min(W-w\\,W*${(o.x / 100).toFixed(3)}-w/2))`, `max(0\\,min(H-h\\,H*${(o.y / 100).toFixed(3)}-h/2))`]; };
 
@@ -975,11 +998,17 @@ async function build(withVoice) {
       const s = segs[i]; if (!s.tr.trim()) continue;
       const p = await subPng(s.tr, vW || 720);
       await ff.writeFile(`s${i}.png`, p.data);
-      args.push("-i", `s${i}.png`);
       const [xexpr, yexpr] = subXY();
-      const out = `[vs${i}]`;
-      vf.push(`${vlabel}[${idx}:v]overlay=${xexpr}:${yexpr}:enable='between(t,${s.start.toFixed(2)},${s.end.toFixed(2)})'${out}`);
-      vlabel = out; idx++;
+      const out = `[vs${i}]`, A = sfGet().anim;
+      if (A === "none" || !SF.anims.some((a) => a[0] === A)) {
+        args.push("-i", `s${i}.png`);
+        vf.push(`${vlabel}[${idx}:v]overlay=${xexpr}:${yexpr}:enable='between(t,${s.start.toFixed(2)},${s.end.toFixed(2)})'${out}`);
+        vlabel = out; idx++; continue;
+      }
+      // v111 စာတန်း animation
+      const { fc: af, n } = await subAnim(ff, i, s, A, xexpr, yexpr, idx, args);
+      vf.push(...af.map((x) => x.replace("{IN}", vlabel).replace("{OUT}", out)));
+      vlabel = out; idx += n;
     }
   }
   if ($("small720").checked && Math.min(vW, vH) > 720) { vf.push(`${vlabel}scale=${vW > vH ? "-2:720" : "720:-2"}:flags=lanczos[vsc]`); vlabel = "[vsc]"; } // v91: short side → 720 (vertical used to become 405x720)
@@ -1672,10 +1701,11 @@ function blurRect() {
     const row = $(id); row.innerHTML = "";
     items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.v = it[0]; b.innerHTML = lab(it); b.onclick = () => { localStorage.setItem(key, it[0]); mark(); paint(); }; row.appendChild(b); });
   };
-  const mark = () => { const o = sfGet(); [["sfFont", o.font], ["sfStyle", o.style], ["sfColor", o.color]].forEach(([id, val]) => $(id).querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.v === val))); };
+  const mark = () => { const o = sfGet(); [["sfFont", o.font], ["sfStyle", o.style], ["sfColor", o.color], ["sfAnim", o.anim]].forEach(([id, val]) => $(id)?.querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.v === val))); };
   chipRow("sfFont", SF.fonts, "ry_sfFont", "noto", (f) => `<span style="font-family:${f[2].replace(/"/g, "'")};font-weight:${f[3]}">က ${f[1]}</span>`);
   chipRow("sfStyle", SF.styles, "ry_sfStyle", "box", (s) => s[1]);
   chipRow("sfColor", SF.colors, "ry_sfColor", "#ffffff", (c) => `<i style="background:${c[0]}"></i>${c[1]}`);
+  if ($("sfAnim")) chipRow("sfAnim", SF.anims, "ry_sfAnim", "none", (a) => a[1]);
   $("sfSize").value = sfGet().size; $("sfSizeV").textContent = sfGet().size + "%";
   $("sfSize").oninput = () => { localStorage.setItem("ry_sfSize", $("sfSize").value); $("sfSizeV").textContent = $("sfSize").value + "%"; paint(); };
   let tok = 0;
@@ -1688,6 +1718,7 @@ function blurRect() {
     const p = await subPng(sample, W); if (my !== tok) return;
     const u = URL.createObjectURL(new Blob([p.data], { type: "image/png" }));
     img.onload = () => URL.revokeObjectURL(u); img.src = u;
+    const an = sfGet().anim; img.className = ""; void img.offsetWidth; if (an !== "none") img.className = "sa-" + an;
     const bw = Math.max(25, Math.min(100, sfGet().w));
     box.style.width = bw + "%"; img.style.width = Math.min(100, (p.w / W) * 100 / bw * 100) + "%";
     place();

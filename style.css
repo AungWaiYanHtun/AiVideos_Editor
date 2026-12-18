@@ -612,3 +612,12 @@ body.dark .pbtns a::before,body.dark .pbtns button::before,body.dark .pstat>div:
 /* v90: accent color also colors Home tile text */
 html body .ft b{color:var(--blue)!important}
 html body .ft small{color:color-mix(in srgb,var(--blue) 55%,var(--ink))!important}
+
+/* v111 subtitle animation preview */
+#subBox img.sa-fade{animation:saF .5s ease}#subBox img.sa-pop{animation:saP .45s ease}#subBox img.sa-slide{animation:saS .4s ease}
+#subBox img.sa-bounce{animation:saB .63s ease-in-out infinite}#subBox img.sa-shake{animation:saK .25s linear infinite}
+#subBox img.sa-type{animation:saT 1.2s steps(12) infinite}#subBox img.sa-kara{animation:saY 1.6s linear infinite}
+@keyframes saF{from{opacity:0}}@keyframes saP{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes saS{from{transform:translateY(40%);opacity:0}}@keyframes saB{50%{transform:translateY(-12%)}}
+@keyframes saK{25%{transform:translateX(-2%)}75%{transform:translateX(2%)}}@keyframes saT{from{clip-path:inset(0 100% 0 0)}}
+@keyframes saY{50%{filter:hue-rotate(60deg) brightness(1.3)}}
